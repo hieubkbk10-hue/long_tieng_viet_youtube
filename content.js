@@ -3,19 +3,12 @@
   if (window.__ltvContent) return;
   window.__ltvContent = true;
 
-  const DEFAULTS = {
-    autoStart: true,
-    skipVietnamese: true, // Tự nhận diện và bỏ qua video tiếng Việt
-    voice: '',          // '' = tự chọn giọng hay nhất (Hoài My), 'ms-namminh', 'google'
-    pitch: 0,           // Cao độ: -8 (Trầm ấm), 0 (Chuẩn), +5 (Thanh thoát)
-    rate: 1.1,
-    duckSpeaking: 0.15, // âm gốc khi đang đọc
-    duckGap: 0.4,       // âm gốc lúc nghỉ giữa các câu
-    dubVolume: 1,
-    showSubs: false,
-    smartFilter: true,  // Bỏ qua nhạc và tiếng động không lời
-  };
-  const CACHE_PREFIX = 'ltv1:';
+  const CFG = window.LTVConfig;
+  const Surface = window.LTVSurface;
+  const MusicGuard = window.LTVMusicGuard;
+  const DEFAULTS = CFG.DEFAULTS;
+
+  const CACHE_PREFIX = 'ltv2:';
   const CUSTOM_PREFIX = 'ltvai:';
   const PROMPT_DICH_HAY = `Bạn là biên dịch phim chuyên nghiệp (Việt Nam). Dịch kịch bản video sau sang TIẾNG VIỆT thật hay, tự nhiên như người Việt nói, đúng ngữ cảnh và thuật ngữ chuyên ngành.
 
@@ -23,11 +16,9 @@ QUY TẮC BẮT BUỘC:
 1. Giữ NGUYÊN số dòng và thứ tự dòng — mỗi dòng gốc = đúng 1 dòng dịch. Không gộp, không tách, không thêm, không bớt dòng.
 2. Mỗi dòng dịch phải NGẮN GỌN, độ dài tương đương câu gốc để khi đọc lên khớp nhịp video (không dư/thiếu từ gây lệch tiếng).
 3. Từ chuyên ngành, tên riêng, thuật ngữ công nghệ: giữ nguyên tiếng Anh nếu người Việt hay dùng (ví dụ: AI, workflow, API, software), chỉ Việt hóa khi có từ tiếng Việt phổ biến hơn. Không dịch word-by-word gây ngô nghê.
-4. Văn nói tự nhiên, cảm xúc, hợp ngữ cảnh (hài thì hài, nghiêm túc thì nghiêm túc). Bỏ từ đệm thừa.
+4. Văn nói tự nhiên, cảm xúc, hợp ngữ cảnh (hài thì hài, nghiêm túc thì nghiêm túc). Bỏ từ đệm thừa. Nếu dòng nào là lời bài hát/nhạc nền, ghi đúng [SKIP_MUSIC].
 5. Chỉ trả về ĐÚNG các dòng dịch, mỗi dòng một câu, không đánh số, không timestamp, không giải thích.`;
 
-  // Tách bản dán từ AI thành mảng câu, chấp nhận:文本 thuần mỗi dòng 1 câu,
-  // SRT, VTT (bỏ timestamp/đánh số, chỉ lấy chữ theo thứ tự).
   function parseCustomScript(raw) {
     const text = String(raw || '').replace(/\r/g, '').trim();
     if (!text) return [];
@@ -56,68 +47,75 @@ QUY TẮC BẮT BUỘC:
       .trim()).filter((l) => l.length > 0);
   }
 
-  // Ép chữ của AI vào đúng khung giờ gốc: phân phối theo THỜI LƯỢNG từng câu
-  // (câu dài được chia nhiều chữ hơn, câu ngắn ít chữ) nên nhịp đọc khớp video.
-  // Nếu số dòng dán ≈ số câu gốc (±15%): map 1-1 giữ nguyên nhịp tác giả.
-  // Lệch nhiều: gom nguyên dòng theo trọng số thời lượng; quá lệch thì reflow
-  // theo từ với ngân sách ký tự = thời lượng × tốc độ đọc để không bị nói nhanh.
   function applyCustomToBase(base, lines) {
     const N = base.length, M = lines.length;
-    if (!N || !M) return base;
-    if (N === M) return base.map((c, i) => ({ ...c, text: lines[i] }));
-    if (M >= N * 0.85 && M <= N * 1.15) {
-      // Gần bằng nhau: nội suy thứ tự, ưu tiên giữ câu tròn
-      return base.map((c, i) => {
+    if (!N || !M) return { cues: base, musicRanges: [] };
+    let mapped;
+    if (N === M) {
+      mapped = base.map((c, i) => ({ ...c, text: lines[i] }));
+    } else if (M >= N * 0.85 && M <= N * 1.15) {
+      mapped = base.map((c, i) => {
         const j = Math.round((i * (M - 1)) / Math.max(1, N - 1));
         return { ...c, text: lines[clamp(j, 0, M - 1)] };
       });
-    }
-    const durs = base.map((c) => Math.max(0.6, c.end - c.start));
-    const totalDur = durs.reduce((a, b) => a + b, 0) || N;
-    const totalChars = lines.join(' ').length || 1;
-    const CPS_TARGET = 15; // ký tự/giây tiếng Việt ở tốc độ chuẩn
-    const CPS_MAX = 30;    // trần khi đọc nhanh ×2
-    if (M > N) {
-      // Nhiều dòng dán hơn câu gốc: gom nguyên dòng theo tỉ trọng thời lượng
-      const out = [];
-      let li = 0;
-      const charsPerSec = totalChars / totalDur;
-      for (let i = 0; i < N; i++) {
-        const want = Math.max(1, Math.round((durs[i] / totalDur) * M));
-        let take = 0, chars = 0;
-        const budget = durs[i] * CPS_MAX;
-        while (li + take < M && take < want) { chars += lines[li + take].length + 1; take++; }
-        while (li + take < M && chars < durs[i] * Math.min(CPS_MAX, charsPerSec * 1.4) && chars + lines[li + take].length < budget * 1.2) {
-          chars += lines[li + take].length + 1; take++;
+    } else {
+      const durs = base.map((c) => Math.max(0.6, c.end - c.start));
+      const totalDur = durs.reduce((a, b) => a + b, 0) || N;
+      const totalChars = lines.join(' ').length || 1;
+      const CPS_TARGET = 15;
+      const CPS_MAX = 30;
+      if (M > N) {
+        const out = [];
+        let li = 0;
+        const charsPerSec = totalChars / totalDur;
+        for (let i = 0; i < N; i++) {
+          const want = Math.max(1, Math.round((durs[i] / totalDur) * M));
+          let take = 0, chars = 0;
+          const budget = durs[i] * CPS_MAX;
+          while (li + take < M && take < want) { chars += lines[li + take].length + 1; take++; }
+          while (li + take < M && chars < durs[i] * Math.min(CPS_MAX, charsPerSec * 1.4) && chars + lines[li + take].length < budget * 1.2) {
+            chars += lines[li + take].length + 1; take++;
+          }
+          if (i === N - 1) take = M - li;
+          const t = lines.slice(li, li + Math.max(1, take)).join(' ').trim();
+          li += Math.max(1, take);
+          out.push({ ...base[i], text: t || lines[Math.min(M - 1, li - 1)] });
+          if (li >= M) {
+            for (let j = i + 1; j < N; j++) out.push({ ...base[j], text: '' });
+            break;
+          }
         }
-        if (i === N - 1) take = M - li; // câu cuối gom hết phần dư
-        const t = lines.slice(li, li + Math.max(1, take)).join(' ').trim();
-        li += Math.max(1, take);
-        out.push({ ...base[i], text: t || lines[Math.min(M - 1, li - 1)] });
-        if (li >= M) {
-          for (let j = i + 1; j < N; j++) out.push({ ...base[j], text: '' });
-          break;
-        }
+        mapped = out.filter((c) => c.text);
+      } else {
+        const words = lines.join(' ').split(/\s+/).filter(Boolean);
+        let wi = 0;
+        mapped = base.map((c, i) => {
+          const budget = Math.max(8, Math.floor(durs[i] * CPS_TARGET * 1.35));
+          let t = '';
+          while (wi < words.length) {
+            const w = words[wi];
+            if ((t + ' ' + w).trim().length > budget && t) break;
+            t = (t + ' ' + w).trim();
+            wi++;
+            if (/[.!?…:;]$/.test(w)) break;
+          }
+          if (!t && wi < words.length) t = words[wi++];
+          if (i === N - 1 && wi < words.length) t = (t + ' ' + words.slice(wi).join(' ')).trim();
+          return { ...c, text: t };
+        }).filter((c) => c.text);
       }
-      return out.filter((c) => c.text);
     }
-    // Ít dòng dán hơn câu gốc: reflow theo từ, mỗi câu nhận đúng ngân sách nói được
-    const words = lines.join(' ').split(/\s+/).filter(Boolean);
-    let wi = 0;
-    return base.map((c, i) => {
-      const budget = Math.max(8, Math.floor(durs[i] * CPS_TARGET * 1.35));
-      let t = '';
-      while (wi < words.length) {
-        const w = words[wi];
-        if ((t + ' ' + w).trim().length > budget && t) break;
-        t = (t + ' ' + w).trim();
-        wi++;
-        if (/[.!?…:;]$/.test(w)) break; // ngắt ở dấu câu cho tròn nhịp
+
+    const extraMusic = [];
+    const spoken = [];
+    for (const c of mapped) {
+      if (S.smartFilter && MusicGuard.isAiSkipMusicLine(c.text)) {
+        extraMusic.push({ start: c.start, end: c.end });
+      } else if (c.text) {
+        spoken.push(c);
       }
-      if (!t && wi < words.length) { t = words[wi++]; } // từ đơn quá dài vẫn lấy
-      if (i === N - 1 && wi < words.length) t = (t + ' ' + words.slice(wi).join(' ')).trim();
-      return { ...c, text: t };
-    }).filter((c) => c.text);
+    }
+    return { cues: spoken, musicRanges: extraMusic };
   }
 
   async function customGet(id) {
@@ -127,21 +125,38 @@ QUY TẮC BẮT BUỘC:
       return (v && v.raw) || '';
     } catch { return ''; }
   }
-  const VI = /^vi([-_]|$)/i;
-  const NOISE_PATTERN = /^(?:\[.*?\]|\(.*?\)|[♪♫\s\-_.,!?]+)$/i;
-  const MUSIC_WORDS = /^(?:music|applause|laughter|cheering|gasp|sigh|chuckle|tiếng nhạc|âm nhạc|vỗ tay|tiếng cười|nhạc)$/i;
 
+  const VI = /^vi([-_]|$)/i;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const cancelled = new Error('cancelled');
+  const musicVideoSkipped = new Error('music_video_skipped');
 
   let S = { ...DEFAULTS };
+  const loopWatcher = Surface.createLoopWatcher();
+
   const st = {
-    videoId: null, active: false, loading: false, loadToken: 0,
+    videoId: null,
+    mode: 'other',
+    active: false,
+    loading: false,
+    loadToken: 0,
     isVietnamese: false,
-    cues: [], nextIdx: 0,
-    speaking: false, speakToken: 0, speakDeadline: 0,
-    video: null, base: null, factor: 1, lastSetVol: -1,
+    isMusicVideo: false,
+    musicReason: '',
+    inMusicWindow: false,
+    translateProvider: '',
+    customActive: false,
+    cues: [],
+    musicRanges: [],
+    nextIdx: 0,
+    speaking: false,
+    speakToken: 0,
+    speakDeadline: 0,
+    video: null,
+    base: null,
+    factor: 1,
+    lastSetVol: -1,
     cps: { web: 15, google: 14 },
   };
 
@@ -156,11 +171,10 @@ QUY TẮC BẮT BUỘC:
       };
       window.addEventListener('message', h);
       window.postMessage({ source: 'ltv-content', type, id, ...extra }, '*');
-      setTimeout(() => { window.removeEventListener('message', h); resolve(null); }, 1500);
+      setTimeout(() => { window.removeEventListener('message', h); resolve(null); }, 2500);
     });
   }
 
-  // Đảm bảo inject.js chạy trong Main world ở cả Chrome và Edge
   function ensureInjected() {
     if (document.getElementById('ltv-injected-script')) return;
     try {
@@ -183,49 +197,36 @@ QUY TẮC BẮT BUỘC:
     });
   }
 
+  async function fetchVideoInfo(videoId, maxTries = 8, delayMs = 200) {
+    for (let i = 0; i < maxTries; i++) {
+      const r = await pageCall('getTracks', { videoId });
+      if (r && (!videoId || r.videoId === videoId)) {
+        return r;
+      }
+      await sleep(delayMs);
+    }
+    return null;
+  }
+
   // ---------- Tự động nhận diện video tiếng Việt (4 lớp) ----------
   async function checkIsVietnamese(videoId, cachedInfo) {
     try {
-      let info = cachedInfo;
-      if (!info) {
-        for (let i = 0; i < 4; i++) {
-          const r = await pageCall('getTracks');
-          if (r && (!videoId || r.videoId === videoId || !r.videoId)) {
-            info = r;
-            break;
-          }
-          await sleep(150);
-        }
-      }
-
+      const info = cachedInfo || await fetchVideoInfo(videoId, 4, 150);
       if (!info) {
         const title = document.title || '';
         const viChars = (title.match(/[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/gi) || []).length;
         return viChars >= 3;
       }
 
-      // Lớp 1: Ngôn ngữ âm thanh gốc (defaultAudioLanguage)
-      if (info.defaultAudioLanguage && /^vi/i.test(info.defaultAudioLanguage)) {
-        return true;
-      }
+      if (info.defaultAudioLanguage && /^vi/i.test(info.defaultAudioLanguage)) return true;
 
-      // Lớp 2: Có phụ đề nhận diện giọng nói tự động (ASR) bằng tiếng Việt
       const tracks = info.tracks || [];
-      if (tracks.some((t) => t.kind === 'asr' && /^vi/i.test(t.languageCode))) {
-        return true;
-      }
+      if (tracks.some((t) => t.kind === 'asr' && /^vi/i.test(t.languageCode))) return true;
+      if (tracks.length > 0 && tracks.every((t) => /^vi/i.test(t.languageCode))) return true;
 
-      // Lớp 3: Chỉ có phụ đề tiếng Việt (toàn bộ tracks đều là tiếng Việt)
-      if (tracks.length > 0 && tracks.every((t) => /^vi/i.test(t.languageCode))) {
-        return true;
-      }
-
-      // Lớp 4: Tiêu đề video có nhiều dấu tiếng Việt đặc trưng
       const title = info.title || document.title || '';
       const viChars = (title.match(/[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/gi) || []).length;
-      if (viChars >= 3) {
-        return true;
-      }
+      if (viChars >= 3) return true;
 
       return false;
     } catch {
@@ -267,52 +268,41 @@ QUY TẮC BẮT BUỘC:
     const get = () => pageCall('getCaptured', { videoId });
     let url = await get();
     if (url && url.includes('pot=')) return url;
-    const btn = document.querySelector('#movie_player .ytp-subtitles-button') ||
-      document.querySelector('.ytp-subtitles-button');
-    if (!btn) return url;
-    const wasOn = btn.getAttribute('aria-pressed') === 'true';
-    btn.click();
-    if (wasOn) { await sleep(300); btn.click(); }
-    for (let i = 0; i < 20; i++) {
+
+    // Trên YouTube Shorts (hoặc player không có nút CC), kích hoạt trực tiếp captions module qua MAIN world
+    const isShorts = Surface.getMode() === 'shorts';
+    const btn = !isShorts && (
+      document.querySelector('#movie_player .ytp-subtitles-button') ||
+      document.querySelector('.ytp-subtitles-button')
+    );
+
+    if (btn) {
+      const wasOn = btn.getAttribute('aria-pressed') === 'true';
+      btn.click();
+      if (wasOn) { await sleep(300); btn.click(); }
+      for (let i = 0; i < 16; i++) {
+        await sleep(200);
+        url = await get();
+        if (url && url.includes('pot=')) break;
+      }
+      if (!wasOn && btn.getAttribute('aria-pressed') === 'true') btn.click();
+      if (url && url.includes('pot=')) return url;
+    }
+
+    await pageCall('triggerCaptions', { videoId });
+    for (let i = 0; i < 14; i++) {
       await sleep(200);
       url = await get();
       if (url && url.includes('pot=')) break;
     }
-    if (!wasOn && btn.getAttribute('aria-pressed') === 'true') btn.click();
     return url;
   }
 
-  function parseEvents(events) {
-    const out = [];
-    for (const ev of events) {
-      const rawText = ev.segs.map((s) => s.utf8 || '').join('').trim();
-      if (!rawText) continue;
-
-      const cleanSound = rawText.replace(/[\[\]\(\)♪♫]/g, '').trim();
-      const isNoise = !cleanSound || MUSIC_WORDS.test(cleanSound) || NOISE_PATTERN.test(rawText);
-      if (isNoise && S.smartFilter) {
-        continue;
-      }
-
-      const text = rawText
-        .replace(/\n/g, ' ')
-        .replace(/\[[^\]]*\]/g, '')
-        .replace(/\([^\)]*\)/g, '')
-        .replace(/[♪♫]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (!text || text.length < 2) continue;
-
-      const start = (ev.tStartMs || 0) / 1000;
-      out.push({ start, end: start + (ev.dDurationMs || 2000) / 1000, text });
-    }
-    out.sort((a, b) => a.start - b.start);
-    for (let i = 0; i < out.length - 1; i++) if (out[i].end > out[i + 1].start) out[i].end = out[i + 1].start;
-    return out.filter((c, i) => i === 0 || c.text !== out[i - 1].text);
-  }
-
   function mergeCues(cues, isAsr) {
-    const maxChars = isAsr ? 140 : 200, maxDur = isAsr ? 7 : 10, maxGap = isAsr ? 0.9 : 1.2;
+    const isShorts = Surface.getMode() === 'shorts';
+    const maxChars = isShorts ? 110 : (isAsr ? 140 : 200);
+    const maxDur = isShorts ? 5 : (isAsr ? 7 : 10);
+    const maxGap = isAsr ? 0.85 : 1.1;
     const out = [];
     let cur = null;
     for (const c of cues) {
@@ -335,43 +325,112 @@ QUY TẮC BẮT BUỘC:
     await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
   }
 
-  async function translateCues(cues, token) {
+  async function translateCues(cues, token, info) {
     const texts = cues.map((c) => c.text);
+    const hasKey = S.aiEnabled ? Boolean(await CFG.getApiKey()) : false;
+    const useAiSizing = S.aiEnabled && hasKey;
+
+    const maxBatchItems = useAiSizing ? 22 : 80;
+    const maxBatchChars = useAiSizing ? 2200 : 5000;
+    const concurrency = useAiSizing ? 2 : 3;
+
     const batches = [];
     let cur = [], len = 0;
     texts.forEach((t, i) => {
-      const L = encodeURIComponent(t).length + 3;
-      if (cur.length && len + L > 5000) { batches.push(cur); cur = []; len = 0; }
-      cur.push(i); len += L;
+      const L = useAiSizing ? (t.length + 12) : (encodeURIComponent(t).length + 3);
+      if (cur.length && (cur.length >= maxBatchItems || len + L > maxBatchChars)) {
+        batches.push(cur);
+        cur = [];
+        len = 0;
+      }
+      cur.push(i);
+      len += L;
     });
     if (cur.length) batches.push(cur);
-    const out = new Array(texts.length);
+
+    const results = new Array(texts.length);
     let done = 0;
-    await runPool(batches, 3, async (b) => {
-      const res = await bg({ type: 'translate', texts: b.map((i) => texts[i]) });
+    let usedProvider = useAiSizing ? 'ai' : 'google';
+    let fallbackWarned = false;
+
+    const meta = {
+      title: (info && info.title) || '',
+      author: (info && info.author) || '',
+      isShorts: Surface.getMode() === 'shorts',
+      smartFilter: !!S.smartFilter,
+    };
+
+    await runPool(batches, concurrency, async (b) => {
+      const res = await bg({ type: 'translate', texts: b.map((i) => texts[i]), meta });
       if (token !== st.loadToken) throw cancelled;
-      b.forEach((i, k) => { out[i] = res[k]; });
+
+      const items = Array.isArray(res && res.items)
+        ? res.items
+        : (Array.isArray(res) ? res.map((t) => ({ text: t, skipMusic: false })) : []);
+
+      if (res && res.provider) {
+        if (res.provider === 'google' && usedProvider === 'ai') usedProvider = 'google';
+        if (res.fallbackError && !fallbackWarned) {
+          fallbackWarned = true;
+          toast('AI API lỗi (' + res.fallbackError.slice(0, 60) + ') — chuyển sang Google Dịch dự phòng.', 4500);
+        }
+      }
+
+      b.forEach((i, k) => {
+        results[i] = items[k] || { text: '', skipMusic: false };
+      });
       done++;
-      status(`Đang dịch sang tiếng Việt… ${Math.round((done / batches.length) * 100)}%`);
+      const label = usedProvider === 'ai' ? 'Đang dịch bằng AI API' : 'Đang dịch sang tiếng Việt';
+      status(`${label}… ${Math.round((done / batches.length) * 100)}%`);
     });
-    return cues.map((c, i) => ({ ...c, text: out[i] || '' })).filter((c) => c.text);
+
+    const spokenCues = [];
+    const aiMusicRanges = [];
+    for (let i = 0; i < cues.length; i++) {
+      const r = results[i];
+      if (!r) continue;
+      if (S.smartFilter && (r.skipMusic || MusicGuard.isAiSkipMusicLine(r.text))) {
+        aiMusicRanges.push({ start: cues[i].start, end: cues[i].end });
+        continue;
+      }
+      if (r.text) {
+        spokenCues.push({ ...cues[i], text: r.text });
+      }
+    }
+
+    return { cues: spokenCues, aiMusicRanges, provider: usedProvider };
   }
 
-  async function loadCues(videoId, token) {
+  async function loadCues(videoId, token, forceManual = false) {
     const customRaw = await customGet(videoId);
     const customLines = parseCustomScript(customRaw);
     const customHash = customLines.length ? String(customLines.join('\n').length) + ':' + customLines.length : '';
     const cached = await cacheGet(videoId);
-    if (cached && !customLines.length && !cached.custom) return cached.cues || cached;
+
+    if (cached && !customLines.length && !cached.custom) {
+      st.customActive = false;
+      st.translateProvider = cached.provider || '';
+      return {
+        cues: cached.cues || cached,
+        musicRanges: Array.isArray(cached.musicRanges) ? cached.musicRanges : [],
+        provider: cached.provider || '',
+      };
+    }
     if (cached && cached.custom && customLines.length && cached.hash === customHash) {
       st.customActive = true;
-      return cached.cues;
+      st.translateProvider = 'custom';
+      return {
+        cues: cached.cues,
+        musicRanges: Array.isArray(cached.musicRanges) ? cached.musicRanges : [],
+        provider: 'custom',
+      };
     }
+
     let info = null;
-    for (let i = 0; i < 25 && token === st.loadToken; i++) {
-      const r = await pageCall('getTracks');
+    for (let i = 0; i < 20 && token === st.loadToken; i++) {
+      const r = await pageCall('getTracks', { videoId });
       if (r && r.videoId === videoId) { info = r; break; }
-      await sleep(300);
+      await sleep(250);
     }
     if (token !== st.loadToken) throw cancelled;
     if (!info) throw new Error('Không đọc được thông tin video.');
@@ -396,37 +455,96 @@ QUY TẮC BẮT BUỘC:
     if (token !== st.loadToken) throw cancelled;
     if (!events) throw new Error('Không tải được phụ đề của video.');
 
-    let cues;
-    if (VI.test(track.languageCode)) {
-      cues = mergeCues(parseEvents(events), isAsr);
-    } else {
-      status('Đang dịch sang tiếng Việt…');
+    const parsed = MusicGuard.parseSubtitleEvents(events, info.chapters, S.smartFilter);
+
+    // Lớp 1B: Kiểm tra tỉ lệ nhạc/lời bài hát trên toàn bộ phụ đề
+    if (!forceManual && S.skipMusicVideo) {
+      const musicBySub = MusicGuard.detectMusicFromStats(parsed.stats, info);
+      if (musicBySub.isMusic) {
+        st.isMusicVideo = true;
+        st.musicReason = musicBySub.reason;
+        throw musicVideoSkipped;
+      }
+    }
+
+    const mergedBase = mergeCues(parsed.cues, isAsr);
+    if (!mergedBase.length) {
+      if (parsed.stats.musicCues > 0) {
+        st.isMusicVideo = true;
+        st.musicReason = 'Phụ đề chỉ có nhạc/âm thanh';
+        throw musicVideoSkipped;
+      }
+      throw new Error('Phụ đề trống.');
+    }
+
+    // Lưu bản sub gốc để user có thể copy prompt bất cứ lúc nào
+    try {
+      await chrome.storage.local.set({
+        ['ltvorig:' + videoId]: { t: Date.now(), text: mergedBase.map((c) => c.text).join('\n') },
+      });
+    } catch {}
+
+    let cues = mergedBase;
+    let musicRanges = parsed.musicRanges.slice();
+    let provider = 'orig';
+
+    if (customLines.length) {
+      const applied = applyCustomToBase(mergedBase, customLines);
+      if (!applied.cues.length) throw new Error('Kịch bản dán vào trống.');
+      st.customActive = true;
+      st.translateProvider = 'custom';
+      const allMusic = MusicGuard.mergeRanges(musicRanges.concat(applied.musicRanges));
       try {
-        cues = await translateCues(mergeCues(parseEvents(events), isAsr), token);
+        await chrome.storage.local.set({
+          [CACHE_PREFIX + videoId]: {
+            t: Date.now(),
+            cues: applied.cues,
+            musicRanges: allMusic,
+            custom: true,
+            hash: customHash,
+            provider: 'custom',
+          },
+        });
+      } catch {}
+      return { cues: applied.cues, musicRanges: allMusic, provider: 'custom' };
+    }
+
+    if (VI.test(track.languageCode)) {
+      provider = 'vi-sub';
+    } else {
+      const hasAi = S.aiEnabled && Boolean(await CFG.getApiKey());
+      status(hasAi ? 'Đang dịch bằng AI API…' : 'Đang dịch sang tiếng Việt…');
+      try {
+        const translated = await translateCues(mergedBase, token, info);
+        cues = translated.cues;
+        provider = translated.provider;
+        if (translated.aiMusicRanges.length) {
+          musicRanges = MusicGuard.mergeRanges(musicRanges.concat(translated.aiMusicRanges));
+        }
       } catch (e) {
         if (e === cancelled) throw e;
         const vi = await fetchEvents(url, 'vi');
         if (!vi) throw new Error('Không dịch được phụ đề: ' + e.message);
-        cues = mergeCues(parseEvents(vi), isAsr);
+        const viParsed = MusicGuard.parseSubtitleEvents(vi, info.chapters, S.smartFilter);
+        cues = mergeCues(viParsed.cues, isAsr);
+        musicRanges = MusicGuard.mergeRanges(musicRanges.concat(viParsed.musicRanges));
+        provider = 'yt-vi';
       }
     }
-    if (!cues.length) throw new Error('Phụ đề trống.');
-    if (customLines.length) {
-      const mapped = applyCustomToBase(cues, customLines);
-      if (!mapped.length) throw new Error('Kịch bản dán vào trống.');
-      st.customActive = true;
-      try {
-        await chrome.storage.local.set({ [CACHE_PREFIX + videoId]: { t: Date.now(), cues: mapped, custom: true, hash: customHash } });
-      } catch {}
-      const basePlain = cues.map((c) => c.text).join('\n');
-      try {
-        await chrome.storage.local.set({ ['ltvorig:' + videoId]: { t: Date.now(), text: basePlain } });
-      } catch {}
-      return mapped;
+
+    if (!cues.length) {
+      if (musicRanges.length) {
+        st.isMusicVideo = true;
+        st.musicReason = 'Toàn bộ phụ đề được nhận diện là nhạc/lời bài hát';
+        throw musicVideoSkipped;
+      }
+      throw new Error('Phụ đề trống sau khi lọc.');
     }
+
     st.customActive = false;
-    cacheSet(videoId, cues);
-    return cues;
+    st.translateProvider = provider;
+    cacheSet(videoId, cues, musicRanges, provider);
+    return { cues, musicRanges, provider };
   }
 
   async function cacheGet(id) {
@@ -437,9 +555,11 @@ QUY TẮC BẮT BUỘC:
     } catch { return null; }
   }
 
-  async function cacheSet(id, cues) {
+  async function cacheSet(id, cues, musicRanges, provider) {
     try {
-      await chrome.storage.local.set({ [CACHE_PREFIX + id]: { t: Date.now(), cues } });
+      await chrome.storage.local.set({
+        [CACHE_PREFIX + id]: { t: Date.now(), cues, musicRanges: musicRanges || [], provider: provider || '' },
+      });
       const all = await chrome.storage.local.get(null);
       const keys = Object.keys(all).filter((k) => k.startsWith(CACHE_PREFIX)).sort((a, b) => all[b].t - all[a].t);
       if (keys.length > 40) await chrome.storage.local.remove(keys.slice(40));
@@ -527,7 +647,7 @@ QUY TẮC BẮT BUỘC:
           text: c,
           voice: S.voice,
           rate: roundedRate,
-          pitch
+          pitch,
         }).then(b64ToUrl)));
         p.catch(() => this.cache.delete(key));
         this.cache.set(key, p);
@@ -580,6 +700,7 @@ QUY TẮC BẮT BUỘC:
 
   function speakCue(idx) {
     const cue = st.cues[idx], v = st.video;
+    if (!cue || !v) return;
     const t = v.currentTime;
     const next = st.cues[idx + 1];
     const until = next ? next.start : cue.end + 2;
@@ -624,7 +745,7 @@ QUY TẮC BẮT BUỘC:
     setSub('');
   }
 
-  // ---------- Âm lượng gốc (Smooth Audio Ducking) ----------
+  // ---------- Âm lượng gốc (Smooth Audio Ducking + Nhả 100% khi có nhạc) ----------
   function applyVol() {
     const v = st.video;
     if (!v || st.base == null) return;
@@ -646,20 +767,21 @@ QUY TẮC BẮT BUỘC:
 
   function attachVideo(v) {
     st.video = v;
+    loopWatcher.reset(v);
     if (v.__ltv) return;
     v.__ltv = true;
     v.addEventListener('seeked', () => {
-      if (!st.active) return;
+      if (!st.active || st.video !== v) return;
       stopSpeech();
       st.nextIdx = findIdx(v.currentTime);
     });
     v.addEventListener('pause', () => {
-      if (!st.active || !st.speaking) return;
+      if (!st.active || !st.speaking || st.video !== v) return;
       stopSpeech();
       st.nextIdx = findIdx(v.currentTime);
     });
     v.addEventListener('volumechange', () => {
-      if (!st.active || st.base == null) return;
+      if (!st.active || st.base == null || st.video !== v) return;
       if (Math.abs(v.volume - st.lastSetVol) < 0.003) return;
       st.base = v.volume;
       st.lastSetVol = -1;
@@ -667,53 +789,70 @@ QUY TẮC BẮT BUỘC:
     });
   }
 
-  const currentVideoId = () => {
-    if (location.pathname === '/watch') {
-      return new URLSearchParams(location.search).get('v');
-    }
-    const m = location.pathname.match(/\/shorts\/([a-zA-Z0-9_-]+)/);
-    return m ? m[1] : null;
-  };
-
-  const getVideo = () => {
-    return document.querySelector('#movie_player video.html5-main-video') ||
-      document.querySelector('ytd-shorts video.html5-main-video') ||
-      document.querySelector('#shorts-player video') ||
-      document.querySelector('video.html5-main-video') ||
-      document.querySelector('video');
-  };
-
   function tick() {
     ensureInjected();
+    st.mode = Surface.getMode();
     ensureButton();
-    const vid = currentVideoId();
+
+    const vid = Surface.getVideoId();
     if (vid !== st.videoId) {
       onVideoChange(vid);
     }
     if (!st.active) return;
-    const v = getVideo();
+
+    const v = Surface.getVideo();
     if (!v) return;
-    if (v !== st.video) { restoreVolume(); attachVideo(v); st.base = v.volume; }
+    if (v !== st.video) {
+      restoreVolume();
+      attachVideo(v);
+      st.base = v.volume;
+    }
     if (st.base == null) st.base = v.volume;
     if (!st.cues.length) return;
 
-    const ad = !!document.querySelector('#movie_player.ad-showing');
+    // Xử lý tự lặp (auto-loop) của YouTube Shorts
+    if (loopWatcher.check(v)) {
+      stopSpeech();
+      st.nextIdx = findIdx(v.currentTime);
+    }
+
+    const ad = Surface.isAdShowing();
     if (ad && st.speaking) stopSpeech();
 
-    const target = ad ? 1 : st.speaking ? S.duckSpeaking : S.duckGap;
-    const step = target < st.factor ? 0.08 : 0.03;
+    const t = v.currentTime;
+    const musicWin = S.smartFilter
+      ? MusicGuard.isInMusicWindow(t, st.musicRanges, st.cues, st.nextIdx)
+      : { inMusic: false, reason: null };
+
+    const isMusicCueNow = Boolean(musicWin.inMusic && musicWin.reason === 'music-cue');
+    if (isMusicCueNow !== st.inMusicWindow) {
+      st.inMusicWindow = isMusicCueNow;
+      updateButton();
+      if (!st.speaking) {
+        setSub(isMusicCueNow ? '♪ Đang phát nhạc (tự bỏ qua) ♪' : '');
+      }
+    }
+
+    // Nhả âm lượng gốc về 100% khi quảng cáo, đang ở đoạn nhạc bị skip, hoặc khoảng lặng nhạc dài
+    const target = ad ? 1
+      : st.speaking ? S.duckSpeaking
+      : musicWin.inMusic ? 1
+      : S.duckGap;
+
+    const step = target < st.factor ? 0.08 : 0.035;
     st.factor += clamp(target - st.factor, -step, step);
     applyVol();
+
     if (ad || v.paused || v.seeking || v.ended) return;
 
     if (st.speaking) {
       if (performance.now() > st.speakDeadline) stopSpeech();
       return;
     }
+
     const i = st.nextIdx;
     const c = st.cues[i];
     if (!c) return;
-    const t = v.currentTime;
     if (c.start > t + 0.1) return;
     if (t > c.end + 1) { st.nextIdx = Math.max(i + 1, findIdx(t)); return; }
     st.nextIdx = i + 1;
@@ -724,17 +863,27 @@ QUY TẮC BẮT BUỘC:
   async function onVideoChange(vid) {
     stop(true);
     st.videoId = vid;
+    st.mode = Surface.getMode();
     st.isVietnamese = false;
+    st.isMusicVideo = false;
+    st.musicReason = '';
+    st.inMusicWindow = false;
+    st.translateProvider = '';
     st.customActive = false;
     st.cues = [];
+    st.musicRanges = [];
     st.nextIdx = 0;
-    st.loadToken++;
+    const token = ++st.loadToken;
     AudioTTS.clear();
     updateButton();
     if (!vid) return;
 
+    const info = await fetchVideoInfo(vid, 6, 180);
+    if (token !== st.loadToken || vid !== st.videoId) return;
+
     if (S.skipVietnamese) {
-      const isVi = await checkIsVietnamese(vid);
+      const isVi = await checkIsVietnamese(vid, info);
+      if (token !== st.loadToken || vid !== st.videoId) return;
       if (isVi) {
         st.isVietnamese = true;
         updateButton();
@@ -743,37 +892,69 @@ QUY TẮC BẮT BUỘC:
       }
     }
 
-    if (S.autoStart) start();
+    if (S.skipMusicVideo) {
+      const musicCheck = MusicGuard.detectMusicVideo(info);
+      if (musicCheck.isMusic) {
+        st.isMusicVideo = true;
+        st.musicReason = musicCheck.reason;
+        updateButton();
+        toast(`Phát hiện âm nhạc (${musicCheck.reason}) — Đã tự động bỏ qua.`, 3500);
+        return;
+      }
+    }
+
+    const shouldAuto = st.mode === 'shorts' ? (S.autoStart && S.dubShorts) : S.autoStart;
+    if (shouldAuto) start(false);
   }
 
-  async function start() {
-    const vid = st.videoId || currentVideoId();
-    if (!vid) { toast('Hãy mở một video YouTube trước.'); return; }
+  async function start(forceManual = false) {
+    const vid = st.videoId || Surface.getVideoId();
+    if (!vid) { toast('Hãy mở một video YouTube hoặc Shorts trước.'); return; }
     st.videoId = vid;
+    st.mode = Surface.getMode();
+    if (forceManual) {
+      st.isMusicVideo = false;
+      st.musicReason = '';
+    }
     st.active = true;
     blockedWarned = false;
-    const v = getVideo();
+    const v = Surface.getVideo();
     if (v) { attachVideo(v); st.base = v.volume; st.factor = 1; }
     updateButton();
+
     if (st.cues.length) {
       if (v) st.nextIdx = findIdx(v.currentTime);
       toast('Lồng tiếng Việt: BẬT');
       return;
     }
     if (st.loading) return;
+
     const token = ++st.loadToken;
     st.loading = true;
     updateButton();
     try {
-      const cues = await loadCues(vid, token);
+      const loaded = await loadCues(vid, token, forceManual);
       if (token !== st.loadToken) return;
-      st.cues = cues;
-      const vv = getVideo();
+      st.cues = loaded.cues;
+      st.musicRanges = loaded.musicRanges || [];
+      const vv = Surface.getVideo();
       st.nextIdx = vv ? findIdx(vv.currentTime) : 0;
-      if (!pickVoice()) cues.slice(st.nextIdx, st.nextIdx + 2).forEach((c) => AudioTTS.prefetch(c.text, S.rate, S.pitch || 0));
-      toast(`Lồng tiếng Việt: BẬT (${cues.length} câu${st.customActive ? ' — bản AI' : ''})`);
+      if (!pickVoice()) {
+        st.cues.slice(st.nextIdx, st.nextIdx + 2).forEach((c) => AudioTTS.prefetch(c.text, S.rate, S.pitch || 0));
+      }
+      const tag = st.customActive ? ' — bản AI dán'
+        : loaded.provider === 'ai' ? ' — AI API'
+        : '';
+      const musicNote = st.musicRanges.length ? ` · lọc ${st.musicRanges.length} đoạn nhạc` : '';
+      toast(`Lồng tiếng Việt: BẬT (${st.cues.length} câu${tag}${musicNote})`);
     } catch (e) {
       if (e === cancelled || token !== st.loadToken) return;
+      if (e === musicVideoSkipped) {
+        stop(true);
+        updateButton();
+        toast(`Phát hiện video âm nhạc (${st.musicReason || 'nhiều đoạn hát'}) — Đã tự động bỏ qua.`, 4000);
+        return;
+      }
       toast(e.message, 6000);
       stop(true);
     } finally {
@@ -784,6 +965,7 @@ QUY TẮC BẮT BUỘC:
   function stop(silent) {
     const was = st.active;
     st.active = false;
+    st.inMusicWindow = false;
     stopSpeech();
     restoreVolume();
     updateButton();
@@ -791,7 +973,20 @@ QUY TẮC BẮT BUỘC:
   }
 
   function toggle() {
-    if (st.active) stop(); else start();
+    if (st.active) stop(); else start(true);
+  }
+
+  async function retranslateCurrentVideo() {
+    const vid = st.videoId || Surface.getVideoId();
+    if (!vid) return { ok: false, error: 'Chưa mở video nào.' };
+    await chrome.storage.local.remove(CACHE_PREFIX + vid);
+    st.cues = [];
+    st.musicRanges = [];
+    st.loadToken++;
+    AudioTTS.clear();
+    stop(true);
+    await start(true);
+    return { ok: true };
   }
 
   // ---------- Giao diện trên trình phát & Quick Control Popup ----------
@@ -833,26 +1028,39 @@ QUY TẮC BẮT BUỘC:
 
         <hr class="ltv-qp-divider">
         <label class="ltv-qp-check">
+          <input type="checkbox" id="ltv-qp-ai-api" ${S.aiEnabled ? 'checked' : ''}> Dịch tự nhiên bằng AI API <span id="ltv-qp-api-dot" class="ltv-qp-pill-sm">Chưa có key</span>
+        </label>
+        <label class="ltv-qp-check">
+          <input type="checkbox" id="ltv-qp-shorts" ${S.dubShorts ? 'checked' : ''}> Tự lồng tiếng YouTube Shorts
+        </label>
+        <label class="ltv-qp-check">
           <input type="checkbox" id="ltv-qp-skipvi" ${S.skipVietnamese ? 'checked' : ''}> Tự bỏ qua video tiếng Việt
         </label>
         <label class="ltv-qp-check">
-          <input type="checkbox" id="ltv-qp-filter" ${S.smartFilter ? 'checked' : ''}> Lọc nhạc và tiếng động không lời
+          <input type="checkbox" id="ltv-qp-skipmusic" ${S.skipMusicVideo ? 'checked' : ''}> Tự bỏ qua video âm nhạc (MV/Bài hát)
+        </label>
+        <label class="ltv-qp-check">
+          <input type="checkbox" id="ltv-qp-filter" ${S.smartFilter ? 'checked' : ''}> Tự nhận diện & bỏ qua đoạn nhạc
         </label>
         <label class="ltv-qp-check">
           <input type="checkbox" id="ltv-qp-subs" ${S.showSubs ? 'checked' : ''}> Hiện phụ đề tiếng Việt
         </label>
 
+        <div class="ltv-qp-btnrow" style="margin-top:8px">
+          <button type="button" id="ltv-qp-retranslate">↻ Dịch lại video này</button>
+        </div>
+
         <hr class="ltv-qp-divider">
         <div class="ltv-qp-row">
-          <label>Kịch bản AI riêng <span id="ltv-qp-ai-badge" class="ltv-qp-badge" style="display:none">AI</span></label>
+          <label>Kịch bản AI thủ công <span id="ltv-qp-ai-badge" class="ltv-qp-badge" style="display:none">AI</span></label>
         </div>
-        <div class="ltv-qp-hint">Bấm <b>Lấy prompt + sub gốc</b> → dán vào Gemini/ChatGPT → dán kết quả xuống dưới → <b>Dùng bản AI</b>.</div>
+        <div class="ltv-qp-hint">Tuỳ chọn dán kịch bản riêng (nếu không dùng AI API tự động ở Popup extension).</div>
         <div class="ltv-qp-btnrow">
           <button type="button" id="ltv-qp-prompt">Lấy prompt + sub gốc</button>
-          <button type="button" id="ltv-qp-clear">Xóa bản AI</button>
+          <button type="button" id="ltv-qp-clear">Xóa bản dán</button>
         </div>
-        <textarea id="ltv-qp-script" rows="5" placeholder="Dán bản dịch AI vào đây (mỗi dòng 1 câu, hoặc SRT/VTT đều được)…"></textarea>
-        <button type="button" id="ltv-qp-apply" class="ltv-qp-primary">Dùng bản AI này lồng tiếng</button>
+        <textarea id="ltv-qp-script" rows="4" placeholder="Dán bản dịch AI vào đây (mỗi dòng 1 câu, hoặc SRT/VTT đều được)…"></textarea>
+        <button type="button" id="ltv-qp-apply" class="ltv-qp-primary">Dùng bản dán này lồng tiếng</button>
         <div class="ltv-qp-status" id="ltv-qp-ai-status"></div>
       </div>
     `;
@@ -889,40 +1097,45 @@ QUY TẮC BẮT BUỘC:
       AudioTTS.clear();
     });
 
-    const skipVi = qp.querySelector('#ltv-qp-skipvi');
-    skipVi.addEventListener('change', (e) => {
-      S.skipVietnamese = e.target.checked;
-      chrome.storage.sync.set({ skipVietnamese: e.target.checked });
-    });
+    const bindCheck = (sel, key, after) => {
+      const el = qp.querySelector(sel);
+      if (!el) return;
+      el.addEventListener('change', (e) => {
+        S[key] = e.target.checked;
+        chrome.storage.sync.set({ [key]: e.target.checked });
+        if (after) after(e.target.checked);
+      });
+    };
 
-    const filter = qp.querySelector('#ltv-qp-filter');
-    filter.addEventListener('change', (e) => {
-      S.smartFilter = e.target.checked;
-      chrome.storage.sync.set({ smartFilter: e.target.checked });
-    });
-
-    const subs = qp.querySelector('#ltv-qp-subs');
-    subs.addEventListener('change', (e) => {
-      S.showSubs = e.target.checked;
-      chrome.storage.sync.set({ showSubs: e.target.checked });
-      if (!S.showSubs) setSub('');
-    });
+    bindCheck('#ltv-qp-ai-api', 'aiEnabled');
+    bindCheck('#ltv-qp-shorts', 'dubShorts');
+    bindCheck('#ltv-qp-skipvi', 'skipVietnamese');
+    bindCheck('#ltv-qp-skipmusic', 'skipMusicVideo');
+    bindCheck('#ltv-qp-filter', 'smartFilter');
+    bindCheck('#ltv-qp-subs', 'showSubs', (checked) => { if (!checked) setSub(''); });
 
     const aiBox = qp.querySelector('#ltv-qp-script');
     const aiStatus = qp.querySelector('#ltv-qp-ai-status');
     const aiBadge = qp.querySelector('#ltv-qp-ai-badge');
     const aiSay = (t) => { if (aiStatus) aiStatus.textContent = t || ''; };
     const refreshBadge = () => {
-      customGet(st.videoId || currentVideoId() || '').then((raw) => {
+      customGet(st.videoId || Surface.getVideoId() || '').then((raw) => {
         if (aiBadge) aiBadge.style.display = raw ? '' : 'none';
       }).catch(() => {});
     };
+
+    qp.querySelector('#ltv-qp-retranslate').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      aiSay('Đang xóa cache & dịch lại…');
+      const r = await retranslateCurrentVideo();
+      aiSay(r.ok ? 'Đang lồng tiếng với bản dịch mới.' : ('Lỗi: ' + r.error));
+    });
 
     qp.querySelector('#ltv-qp-prompt').addEventListener('click', async (e) => {
       e.stopPropagation();
       aiSay('Đang lấy sub gốc…');
       try {
-        const vid = st.videoId || currentVideoId();
+        const vid = st.videoId || Surface.getVideoId();
         if (!vid) { aiSay('Hãy mở một video trước.'); return; }
         let orig = '';
         try {
@@ -933,9 +1146,11 @@ QUY TẮC BẮT BUỘC:
           if (st.cues.length && !st.customActive) orig = st.cues.map((c) => c.text).join('\n');
           else {
             status('Đang lấy sub gốc…');
-            const cues = await loadCues(vid, st.loadToken);
-            orig = cues.map((c) => c.text).join('\n');
-            st.cues = cues; st.customActive = false;
+            const loaded = await loadCues(vid, st.loadToken, true);
+            orig = loaded.cues.map((c) => c.text).join('\n');
+            st.cues = loaded.cues;
+            st.musicRanges = loaded.musicRanges || [];
+            st.customActive = false;
           }
         }
         const full = PROMPT_DICH_HAY + '\n\n--- KỊCH BẢN GỐC (' + orig.split('\n').length + ' dòng) ---\n' + orig;
@@ -944,26 +1159,26 @@ QUY TẮC BẮT BUỘC:
           ta.value = full; document.body.appendChild(ta); ta.select();
           document.execCommand('copy'); ta.remove();
         });
-        aiSay('Đã copy prompt + ' + orig.split('\n').length + ' dòng sub gốc. Dán vào Gemini/AI rồi dán kết quả xuống dưới.');
-        toast('Đã copy prompt + sub gốc — dán vào Gemini/AI nhé.');
+        aiSay('Đã copy prompt + ' + orig.split('\n').length + ' dòng sub gốc.');
+        toast('Đã copy prompt + sub gốc.');
       } catch (err) { aiSay('Lỗi: ' + (err.message || err)); }
     });
 
     qp.querySelector('#ltv-qp-clear').addEventListener('click', async (e) => {
       e.stopPropagation();
-      const vid = st.videoId || currentVideoId();
+      const vid = st.videoId || Surface.getVideoId();
       if (!vid) return;
       await chrome.storage.local.remove([CUSTOM_PREFIX + vid, CACHE_PREFIX + vid]);
       if (aiBox) aiBox.value = '';
-      st.cues = []; st.customActive = false; st.loadToken++;
+      st.cues = []; st.musicRanges = []; st.customActive = false; st.loadToken++;
       AudioTTS.clear(); stop(true);
-      aiSay('Đã xóa bản AI. Bật lại để dùng bản dịch tự động.');
+      aiSay('Đã xóa bản dán. Bật lại để dùng bản dịch tự động.');
       refreshBadge();
     });
 
     qp.querySelector('#ltv-qp-apply').addEventListener('click', async (e) => {
       e.stopPropagation();
-      const vid = st.videoId || currentVideoId();
+      const vid = st.videoId || Surface.getVideoId();
       const lines = parseCustomScript(aiBox ? aiBox.value : '');
       if (!vid) { aiSay('Hãy mở một video trước.'); return; }
       if (!lines.length) { aiSay('Ô dán đang trống — hãy dán bản dịch AI vào.'); return; }
@@ -971,10 +1186,10 @@ QUY TẮC BẮT BUỘC:
       try {
         await chrome.storage.local.set({ [CUSTOM_PREFIX + vid]: { t: Date.now(), raw: aiBox.value } });
         await chrome.storage.local.remove(CACHE_PREFIX + vid);
-        st.cues = []; st.loadToken++;
+        st.cues = []; st.musicRanges = []; st.loadToken++;
         AudioTTS.clear(); stop(true); refreshBadge();
-        await start();
-        aiSay('Đang lồng bằng bản AI (' + lines.length + ' dòng).');
+        await start(true);
+        aiSay('Đang lồng bằng bản dán (' + lines.length + ' dòng).');
       } catch (err) { aiSay('Lỗi: ' + (err.message || err)); }
     });
 
@@ -982,12 +1197,38 @@ QUY TẮC BẮT BUỘC:
     qp.querySelector('#ltv-qp-script').addEventListener('click', (e) => e.stopPropagation());
 
     document.addEventListener('click', (e) => {
-      if (!qp.contains(e.target) && !e.target.closest('.ltv-btn')) {
+      if (!qp.contains(e.target) && !e.target.closest('.ltv-btn') && !e.target.closest('.ltv-shorts-gear')) {
         qp.classList.remove('show');
       }
     });
 
     return qp;
+  }
+
+  function syncQuickPopupValues(qp) {
+    if (!qp) return;
+    qp.querySelector('#ltv-qp-vol').value = S.dubVolume;
+    qp.querySelector('#ltv-qp-vol-val').textContent = Math.round(S.dubVolume * 100) + '%';
+    qp.querySelector('#ltv-qp-voice').value = S.voice || '';
+    qp.querySelector('#ltv-qp-pitch').value = String(S.pitch ?? 0);
+    qp.querySelector('#ltv-qp-ai-api').checked = !!S.aiEnabled;
+    qp.querySelector('#ltv-qp-shorts').checked = !!S.dubShorts;
+    qp.querySelector('#ltv-qp-skipvi').checked = !!S.skipVietnamese;
+    qp.querySelector('#ltv-qp-skipmusic').checked = !!S.skipMusicVideo;
+    qp.querySelector('#ltv-qp-filter').checked = !!S.smartFilter;
+    qp.querySelector('#ltv-qp-subs').checked = !!S.showSubs;
+
+    const dot = qp.querySelector('#ltv-qp-api-dot');
+    CFG.getApiKey().then((k) => {
+      if (!dot) return;
+      if (k) {
+        dot.textContent = 'API sẵn sàng';
+        dot.classList.add('ready');
+      } else {
+        dot.textContent = 'Nhập key ở Popup';
+        dot.classList.remove('ready');
+      }
+    }).catch(() => {});
   }
 
   function toggleQuickPopup(btnEl) {
@@ -996,99 +1237,70 @@ QUY TẮC BẮT BUỘC:
       qp.classList.remove('show');
       return;
     }
-    {
-      const vid = st.videoId || currentVideoId() || '';
-      const box = qp.querySelector('#ltv-qp-script');
-      const badge = qp.querySelector('#ltv-qp-ai-badge');
-      const say = qp.querySelector('#ltv-qp-ai-status');
-      if (say) say.textContent = '';
-      if (box && vid) {
-        customGet(vid).then((raw) => {
-          if (document.activeElement !== box) box.value = raw || '';
-          if (badge) badge.style.display = raw ? '' : 'none';
-        }).catch(() => {});
-      }
+    syncQuickPopupValues(qp);
+
+    const vid = st.videoId || Surface.getVideoId() || '';
+    const box = qp.querySelector('#ltv-qp-script');
+    const badge = qp.querySelector('#ltv-qp-ai-badge');
+    const say = qp.querySelector('#ltv-qp-ai-status');
+    if (say) say.textContent = '';
+    if (box && vid) {
+      customGet(vid).then((raw) => {
+        if (document.activeElement !== box) box.value = raw || '';
+        if (badge) badge.style.display = raw ? '' : 'none';
+      }).catch(() => {});
     }
 
-    const rect = btnEl.getBoundingClientRect();
-    qp.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
-    qp.style.right = (window.innerWidth - rect.right) + 'px';
     qp.classList.add('show');
+    Surface.positionQuickPopup(qp, btnEl);
   }
 
   function ensureButton() {
-    const ctr = document.querySelector('#movie_player .ytp-right-controls') ||
-      document.querySelector('.ytp-right-controls') ||
-      document.querySelector('.ytp-chrome-controls .ytp-right-controls') ||
-      document.querySelector('#player-control-container .ytp-right-controls');
-    if (!ctr || ctr.querySelector('.ltv-btn')) return;
-
-    const b = document.createElement('button');
-    b.className = 'ytp-button ltv-btn';
-    b.title = 'Lồng tiếng Việt (Alt+V) - Bấm biểu tượng ⚙ để cài đặt nhanh';
-
-    const pill = document.createElement('span');
-    pill.className = 'ltv-pill';
-    pill.textContent = 'VI';
-    b.appendChild(pill);
-
-    const gear = document.createElement('span');
-    gear.className = 'ltv-gear';
-    gear.title = 'Cài đặt lồng tiếng';
-    gear.innerHTML = '⚙';
-    gear.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      toggleQuickPopup(b);
+    const b = Surface.mountControlButton({
+      onToggle: toggle,
+      onOpenSettings: toggleQuickPopup,
     });
-    b.appendChild(gear);
-
-    b.addEventListener('click', (e) => {
-      if (e.target.classList.contains('ltv-gear')) return;
-      e.stopPropagation();
-      toggle();
-    });
-
-    b.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleQuickPopup(b);
-    });
-
-    ctr.prepend(b);
-    updateButton();
+    if (b) updateButton();
   }
 
   function updateButton() {
-    const b = document.querySelector('.ltv-btn');
+    const b = Surface.getActiveButton();
     if (!b) return;
     const pill = b.querySelector('.ltv-pill');
 
     b.classList.toggle('on', st.active && !st.loading);
     b.classList.toggle('loading', st.active && st.loading);
     b.classList.toggle('is-vi', !!st.isVietnamese && !st.active);
+    b.classList.toggle('is-music', !!st.isMusicVideo && !st.active);
+    b.classList.toggle('in-music', !!st.inMusicWindow && st.active);
 
     if (st.isVietnamese && !st.active) {
       if (pill) pill.textContent = 'VI Gốc';
       b.title = 'Video gốc là tiếng Việt (Tự động bỏ qua — bấm để bật thủ công)';
+    } else if (st.isMusicVideo && !st.active) {
+      if (pill) pill.textContent = '♪ Nhạc';
+      b.title = `Video âm nhạc (${st.musicReason || 'tự nhận diện'}) — bấm để ép lồng tiếng`;
+    } else if (st.inMusicWindow && st.active) {
+      if (pill) pill.textContent = '♪';
+      b.title = 'Đang phát nhạc (tự bỏ qua, giữ nguyên âm gốc 100%)';
     } else {
       if (pill) pill.textContent = 'VI';
       b.title = 'Lồng tiếng Việt (Alt+V) — Bấm ⚙ để mở cài đặt nhanh';
     }
   }
 
-  function playerEl() {
-    return document.getElementById('movie_player') ||
-      document.querySelector('.html5-video-player') ||
-      document.body;
-  }
-
   let toastTimer = 0;
   function toast(msg, ms = 2500) {
-    const p = playerEl();
+    const p = Surface.getOverlayContainer();
     if (!p) return;
-    let el = p.querySelector('.ltv-toast');
-    if (!el) { el = document.createElement('div'); el.className = 'ltv-toast'; p.appendChild(el); }
+    const isShorts = Surface.getMode() === 'shorts';
+    let el = p.querySelector(':scope > .ltv-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'ltv-toast';
+      p.appendChild(el);
+    }
+    el.classList.toggle('ltv-shorts', isShorts);
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
@@ -1097,10 +1309,16 @@ QUY TẮC BẮT BUỘC:
   const status = (msg) => toast(msg, 0);
 
   function setSub(text) {
-    const p = playerEl();
+    const p = Surface.getOverlayContainer();
     if (!p) return;
-    let el = p.querySelector('.ltv-sub');
-    if (!el) { el = document.createElement('div'); el.className = 'ltv-sub'; p.appendChild(el); }
+    const isShorts = Surface.getMode() === 'shorts';
+    let el = p.querySelector(':scope > .ltv-sub');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'ltv-sub';
+      p.appendChild(el);
+    }
+    el.classList.toggle('ltv-shorts', isShorts);
     el.textContent = S.showSubs ? text : '';
     el.classList.toggle('show', !!(S.showSubs && text));
   }
@@ -1116,7 +1334,7 @@ QUY TẮC BẮT BUỘC:
   async function clearCustomScript(vid) {
     if (!vid) return { ok: false, error: 'Hãy mở một video trước.' };
     await chrome.storage.local.remove([CUSTOM_PREFIX + vid, CACHE_PREFIX + vid]);
-    st.cues = []; st.customActive = false; st.loadToken++;
+    st.cues = []; st.musicRanges = []; st.customActive = false; st.loadToken++;
     AudioTTS.clear(); stop(true);
     return { ok: true };
   }
@@ -1134,47 +1352,61 @@ QUY TẮC BẮT BUỘC:
     return { text: '', count: 0 };
   }
 
-  function getPromptFull(orig, count) {
-    return PROMPT_DICH_HAY + '\n\n--- KỊCH BẢN GỐC (' + count + ' dòng) ---\n' + orig;
-  }
-
   async function setCustomScript(vid, raw) {
     if (!vid) return { ok: false, error: 'Hãy mở một video trước.' };
     const lines = parseCustomScript(raw);
     if (!lines.length) return { ok: false, error: 'Bản dán đang trống.' };
     await chrome.storage.local.set({ [CUSTOM_PREFIX + vid]: { t: Date.now(), raw } });
     await chrome.storage.local.remove(CACHE_PREFIX + vid);
-    st.cues = []; st.loadToken++;
+    st.cues = []; st.musicRanges = []; st.loadToken++;
     AudioTTS.clear(); stop(true);
-    await start();
+    await start(true);
     return { ok: true, count: lines.length };
   }
 
   chrome.runtime.onMessage.addListener((m, _s, send) => {
-    const currentVid = currentVideoId();
+    const currentVid = Surface.getVideoId();
     if (currentVid) st.videoId = currentVid;
     if (m.type === 'toggle') toggle();
+    if (m.type === 'retranslate') {
+      retranslateCurrentVideo().then((r) => send(r));
+      return true;
+    }
     if (m.type === 'getPrompt') {
-      getOrigText(st.videoId || currentVideoId()).then((r) => send({ prompt: PROMPT_DICH_HAY, orig: r.text, count: r.count, hasCustom: !!st.customActive }));
+      getOrigText(st.videoId || Surface.getVideoId()).then((r) => send({
+        prompt: PROMPT_DICH_HAY,
+        orig: r.text,
+        count: r.count,
+        hasCustom: !!st.customActive,
+      }));
       return true;
     }
     if (m.type === 'setCustom') {
-      setCustomScript(st.videoId || currentVideoId(), m.raw || '').then((r) => send(r));
+      setCustomScript(st.videoId || Surface.getVideoId(), m.raw || '').then((r) => send(r));
       return true;
     }
     if (m.type === 'clearCustom') {
-      clearCustomScript(st.videoId || currentVideoId()).then((r) => send(r));
+      clearCustomScript(st.videoId || Surface.getVideoId()).then((r) => send(r));
       return true;
     }
     if (m.type === 'toggle' || m.type === 'status') {
+      const providerTag = st.customActive ? ' · bản dán'
+        : st.translateProvider === 'ai' ? ' · AI API'
+        : '';
       send({
         videoId: st.videoId || currentVid,
+        mode: Surface.getMode(),
         active: st.active,
         loading: st.loading,
         isVietnamese: st.isVietnamese,
+        isMusicVideo: st.isMusicVideo,
+        musicReason: st.musicReason,
+        inMusicWindow: st.inMusicWindow,
+        musicRangesCount: st.musicRanges.length,
         count: st.cues.length,
         custom: !!st.customActive,
-        voice: currentVoiceName() + (st.customActive ? ' · bản AI' : '')
+        provider: st.translateProvider,
+        voice: currentVoiceName() + providerTag,
       });
     }
   });
@@ -1187,13 +1419,12 @@ QUY TẮC BẮT BUỘC:
     updateButton();
   });
 
-  // Khởi động tức thì, không bị chặn bởi storage sync
+  // Khởi động tức thì
   ensureInjected();
   ensureButton();
   tick();
   setInterval(tick, 100);
 
-  // Lắng nghe các sự kiện điều hướng của YouTube (SPA)
   window.addEventListener('DOMContentLoaded', () => {
     ensureInjected();
     ensureButton();
@@ -1205,11 +1436,10 @@ QUY TẮC BẮT BUỘC:
   window.addEventListener('yt-navigate-finish', () => {
     ensureInjected();
     ensureButton();
-    const vid = currentVideoId();
+    const vid = Surface.getVideoId();
     if (vid !== st.videoId) onVideoChange(vid);
   });
 
-  // Tải cài đặt lưu trữ ngầm
   chrome.storage.sync.get(DEFAULTS, (v) => {
     if (v) S = { ...DEFAULTS, ...v };
     updateButton();

@@ -4,43 +4,254 @@
 <meta charset="utf-8">
 <title>Lồng tiếng Việt</title>
 <style>
-  :root { --red: #da251d; --gold: #ffcd00; --bg: #fff; --fg: #1f1f1f; --muted: #666; --line: #e6e6e6; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1e1e1e; --fg: #eee; --muted: #aaa; --line: #333; } }
-  body { width: 320px; margin: 0; padding: 14px 16px 16px; background: var(--bg); color: var(--fg); font: 13px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
-  h1 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
-  h1 .flag { width: 22px; height: 15px; background: var(--red); border-radius: 2px; display: inline-flex; align-items: center; justify-content: center; color: var(--gold); font-size: 11px; }
-  #toggle { width: 100%; padding: 9px; border: 0; border-radius: 8px; background: var(--red); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; transition: background .2s; }
-  #toggle.off { background: #555; }
-  #status { color: var(--muted); margin: 6px 0 12px; min-height: 18px; font-size: 12px; }
-  label { display: block; margin: 10px 0 0; }
-  .row { display: flex; justify-content: space-between; }
+  :root {
+    --red: #da251d;
+    --gold: #ffcd00;
+    --accent: #2563eb;
+    --ok: #16a34a;
+    --bg: #fff;
+    --card: #f8fafc;
+    --fg: #1f1f1f;
+    --muted: #666;
+    --line: #e4e4e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #18181b;
+      --card: #222226;
+      --fg: #f4f4f5;
+      --muted: #a1a1aa;
+      --line: #333338;
+    }
+  }
+  body {
+    width: 344px;
+    margin: 0;
+    padding: 14px 16px 16px;
+    background: var(--bg);
+    color: var(--fg);
+    font: 13px/1.4 "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  h1 {
+    font-size: 15px;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h1 .flag {
+    width: 22px;
+    height: 15px;
+    background: var(--red);
+    border-radius: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gold);
+    font-size: 11px;
+  }
+  h1 .ver {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  #toggle {
+    width: 100%;
+    padding: 9px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--red);
+    color: #fff;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  #toggle.off { background: #52525b; }
+  #status {
+    color: var(--muted);
+    margin: 6px 0 10px;
+    min-height: 18px;
+    font-size: 12px;
+  }
+  label { display: block; margin: 8px 0 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .val { color: var(--muted); font-variant-numeric: tabular-nums; }
   input[type=range], select { width: 100%; margin-top: 4px; }
-  select { padding: 5px 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
-  .check { display: flex; gap: 8px; align-items: center; cursor: pointer; user-select: none; }
-  hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0 6px; }
-  #test { margin-top: 6px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; font-size: 12px; }
+  input[type=text], input[type=password], select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    margin-top: 4px;
+  }
+  .check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+    margin-top: 7px;
+  }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0 8px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 10px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 12.5px;
+    margin-bottom: 4px;
+  }
+  .pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(113, 113, 122, 0.2);
+    color: var(--muted);
+  }
+  .pill.ok { background: rgba(22, 163, 74, 0.18); color: var(--ok); }
+  .pill.purple { background: #7c3aed; color: #fff; }
+  .key-wrap { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
+  .key-wrap input { margin-top: 0; flex: 1; }
+  .icon-btn {
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .btnrow { display: flex; gap: 6px; margin-top: 8px; }
+  .btnrow button {
+    flex: 1;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .btnrow button:hover { background: rgba(128, 128, 128, 0.12); }
+  .btnrow button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btnrow button.purple {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #fff;
+  }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 4px; line-height: 1.4; }
+  .status-line { font-size: 11.5px; color: var(--muted); margin-top: 6px; min-height: 15px; word-break: break-word; }
+  .status-line.ok { color: var(--ok); }
+  .status-line.err { color: #ef4444; }
+  #test {
+    margin-top: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--fg);
+    cursor: pointer;
+    font-size: 12px;
+  }
   #test:hover { background: rgba(128, 128, 128, 0.1); }
-  .ai-box { border: 1px dashed var(--line); border-radius: 8px; padding: 8px; margin-top: 8px; }
-  .ai-box .btnrow { display: flex; gap: 6px; margin: 6px 0; }
-  .ai-box button { flex: 1; padding: 6px 4px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; font-size: 11.5px; }
-  .ai-box button:hover { background: rgba(128, 128, 128, 0.12); }
-  .ai-box button.primary { background: #7c3aed; border-color: #7c3aed; color: #fff; font-weight: 700; }
-  .ai-box textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: 11.5px/1.5 inherit; padding: 6px; resize: vertical; }
-  #aiStatus { font-size: 11.5px; color: var(--muted); margin-top: 4px; min-height: 14px; }
-  #aiBadge { background: #7c3aed; color: #fff; font-size: 10px; padding: 0 6px; border-radius: 8px; }
+  details.manual-box {
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    padding: 8px;
+    margin-top: 10px;
+  }
+  details.manual-box summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+  }
+  details.manual-box textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--fg);
+    font: 11.5px/1.5 inherit;
+    padding: 6px;
+    margin-top: 6px;
+    resize: vertical;
+  }
   .tip { color: var(--muted); font-size: 11.5px; margin-top: 12px; line-height: 1.5; }
 </style>
 </head>
 <body>
-  <h1><span class="flag">★</span>Lồng tiếng Việt cho YouTube</h1>
+  <h1>
+    <span class="flag">★</span>Lồng tiếng Việt YouTube
+    <span class="ver">v1.2</span>
+  </h1>
   <button id="toggle" class="off">Bật lồng tiếng video này</button>
   <div id="status"></div>
 
   <label class="check"><input type="checkbox" id="autoStart"> Tự lồng tiếng khi mở video</label>
-  <label class="check"><input type="checkbox" id="skipVietnamese"> Tự nhận diện và bỏ qua video tiếng Việt</label>
-  <label class="check"><input type="checkbox" id="smartFilter"> Lọc tiếng nhạc và âm thanh không lời</label>
+  <label class="check"><input type="checkbox" id="dubShorts"> Tự lồng tiếng YouTube Shorts</label>
+  <label class="check"><input type="checkbox" id="skipVietnamese"> Tự bỏ qua video tiếng Việt</label>
+  <label class="check"><input type="checkbox" id="skipMusicVideo"> Tự bỏ qua video âm nhạc (MV / Bài hát)</label>
+  <label class="check"><input type="checkbox" id="smartFilter"> Tự nhận diện &amp; bỏ qua đoạn nhạc / lời hát</label>
   <label class="check"><input type="checkbox" id="showSubs"> Hiện phụ đề tiếng Việt</label>
+
+  <div class="card">
+    <div class="card-head">
+      <span>AI API Gateway (Dịch tự nhiên)</span>
+      <span id="apiPill" class="pill">Chưa có key</span>
+    </div>
+    <label class="check" style="margin-top:4px">
+      <input type="checkbox" id="aiEnabled"> Bật dịch bằng AI API (tự lọc lời hát)
+    </label>
+    <label>API Base URL
+      <input type="text" id="aiBaseUrl" placeholder="https://free-api.vitrasau.info.vn/api/v1">
+    </label>
+    <label>API Key (Bearer Token từ /admin)
+      <div class="key-wrap">
+        <input type="password" id="aiApiKey" placeholder="Dán token tạo ở free-api.vitrasau.info.vn/admin…">
+        <button type="button" id="toggleKeyVis" class="icon-btn" title="Hiện/ẩn API Key">👁</button>
+      </div>
+    </label>
+    <label>Model AI
+      <select id="aiModel">
+        <option value="default">default (Tự động — gpt-oss-120b)</option>
+        <option value="@cf/openai/gpt-oss-120b">@cf/openai/gpt-oss-120b</option>
+        <option value="gpt-oss-120b">gpt-oss-120b</option>
+        <option value="gpt-oss-20b">gpt-oss-20b</option>
+        <option value="vitrasau-local">vitrasau-local</option>
+      </select>
+    </label>
+    <div class="btnrow">
+      <button type="button" id="testApi">Kiểm tra &amp; Tải model</button>
+      <button type="button" id="saveApiRetranslate" class="primary">Lưu &amp; Dịch lại</button>
+    </div>
+    <div id="apiStatus" class="status-line"></div>
+    <div class="hint">Khi chưa nhập key hoặc API lỗi, tiện ích tự động chuyển về Google Dịch dự phòng.</div>
+  </div>
+
   <hr>
   <label>Giọng đọc
     <select id="voice"></select>
@@ -63,19 +274,20 @@
   <label><div class="row"><span>Âm lượng lồng tiếng</span><span class="val" id="dubVolumeVal"></span></div>
     <input type="range" id="dubVolume" min="0.3" max="1" step="0.05"></label>
 
-  <div class="ai-box">
-    <b>Kịch bản AI riêng <span id="aiBadge" style="display:none">AI</span></b>
-    <div style="color:var(--muted);font-size:11.5px;margin-top:2px">Bấm <b>Lấy prompt + sub gốc</b> → dán vào Gemini/ChatGPT → dán kết quả vào ô dưới → <b>Dùng bản AI</b>.</div>
+  <details class="manual-box">
+    <summary>Kịch bản AI dán thủ công <span id="aiBadge" class="pill purple" style="display:none">Đang dùng</span></summary>
+    <div class="hint">Dùng khi muốn tự copy prompt + sub gốc sang chatbot khác rồi dán lại.</div>
     <div class="btnrow">
-      <button id="getPrompt">Lấy prompt + sub gốc</button>
-      <button id="clearAi">Xóa bản AI</button>
+      <button type="button" id="getPrompt">Lấy prompt + sub gốc</button>
+      <button type="button" id="clearAi">Xóa bản dán</button>
     </div>
-    <textarea id="aiScript" rows="6" placeholder="Dán bản dịch AI vào đây (mỗi dòng 1 câu, hoặc SRT/VTT đều được)…"></textarea>
-    <div class="btnrow"><button id="useAi" class="primary">Dùng bản AI này lồng tiếng</button></div>
-    <div id="aiStatus"></div>
-  </div>
+    <textarea id="aiScript" rows="5" placeholder="Dán bản dịch AI vào đây (mỗi dòng 1 câu, hoặc SRT/VTT)…"></textarea>
+    <div class="btnrow"><button type="button" id="useAi" class="purple">Dùng bản dán này lồng tiếng</button></div>
+    <div id="aiStatus" class="status-line"></div>
+  </details>
 
-  <div class="tip">Phím tắt: <b>Alt+V</b> hoặc nút <b>VI</b> trên trình phát.<br>Hỗ trợ giọng <b>Hoài My & Nam Minh (Tự nhiên)</b> chuẩn HD trên cả <b>Chrome</b> và <b>Edge</b>.</div>
+  <div class="tip">Phím tắt: <b>Alt+V</b> hoặc nút <b>VI</b> trên trình phát (hỗ trợ cả <b>YouTube Shorts</b>).</div>
+  <script src="shared-config.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
