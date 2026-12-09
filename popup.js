@@ -52,14 +52,14 @@
   function updateApiPill() {
     const pill = $('apiPill');
     if (!pill) return;
-    if (apiKeyValue && settings.aiEnabled) {
+    if (!settings.aiEnabled) {
+      pill.textContent = 'Google Dịch (Mặc định)';
+      pill.className = 'pill';
+    } else if (apiKeyValue) {
       pill.textContent = 'AI API sẵn sàng';
       pill.className = 'pill ok';
-    } else if (apiKeyValue && !settings.aiEnabled) {
-      pill.textContent = 'Đang tạm tắt';
-      pill.className = 'pill';
     } else {
-      pill.textContent = 'Chưa có key';
+      pill.textContent = 'Thiếu API Key';
       pill.className = 'pill';
     }
   }
@@ -242,8 +242,13 @@
     const cfg = await saveApiInputs();
     if (cfg.apiKey) {
       await ensureHostPermissionFor(cfg.baseUrl);
+      if (!settings.aiEnabled) {
+        save('aiEnabled', true);
+        if ($('aiEnabled')) $('aiEnabled').checked = true;
+        updateApiPill();
+      }
     }
-    setApiStatus('Đã lưu cấu hình API. Đang dịch lại video hiện tại…');
+    setApiStatus('Đã lưu cấu hình. Đang dịch lại video hiện tại…');
     sendToTab({ type: 'retranslate' }, (r) => {
       if (r && r.ok) {
         setApiStatus('Đã gửi lệnh dịch lại video bằng cấu hình mới!', 'ok');

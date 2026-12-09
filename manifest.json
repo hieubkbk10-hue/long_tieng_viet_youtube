@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lồng Tiếng Việt cho YouTube",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Tự động lồng tiếng Việt cho YouTube & YouTube Shorts: dịch AI qua API Pool Gateway, tự nhận diện nhạc để bỏ qua, giọng đọc Việt tự nhiên.",
   "permissions": [
     "storage",

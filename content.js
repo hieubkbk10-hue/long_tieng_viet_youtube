@@ -998,10 +998,42 @@ QUY TẮC BẮT BUỘC:
     qp.className = 'ltv-quick-popup';
     qp.innerHTML = `
       <div class="ltv-qp-header">
-        <span class="ltv-qp-title"><span class="ltv-flag">★</span> Cài đặt lồng tiếng</span>
+        <span class="ltv-qp-title"><span class="ltv-flag">★</span> Cài đặt lồng tiếng <span style="opacity:.55;font-weight:500;font-size:10.5px">v1.2.1</span></span>
         <button type="button" class="ltv-qp-close" title="Đóng">&times;</button>
       </div>
       <div class="ltv-qp-body">
+        <div class="ltv-qp-row">
+          <label>Nguồn dịch</label>
+          <span id="ltv-qp-api-dot" class="ltv-qp-pill-sm">Google Dịch</span>
+        </div>
+        <select id="ltv-qp-engine">
+          <option value="google" ${!S.aiEnabled ? 'selected' : ''}>Google Dịch (Mặc định - Miễn phí)</option>
+          <option value="ai" ${S.aiEnabled ? 'selected' : ''}>AI API (free-api.vitrasau.info.vn)</option>
+        </select>
+
+        <div id="ltv-qp-api-panel" class="ltv-qp-api-panel" style="display:${S.aiEnabled ? 'block' : 'none'}">
+          <div class="ltv-qp-row" style="margin-top:0"><label>API Base URL</label></div>
+          <input type="text" id="ltv-qp-api-url" placeholder="https://free-api.vitrasau.info.vn/api/v1">
+          <div class="ltv-qp-row" style="margin-top:2px"><label>API Key (Bearer Token từ /admin)</label></div>
+          <div class="ltv-qp-keyrow">
+            <input type="password" id="ltv-qp-api-key" placeholder="Dán token vào đây…">
+            <button type="button" id="ltv-qp-key-vis" class="ltv-qp-iconbtn" title="Hiện/ẩn key">👁</button>
+          </div>
+          <div class="ltv-qp-row" style="margin-top:2px"><label>Model AI</label></div>
+          <select id="ltv-qp-api-model">
+            <option value="default">default (gpt-oss-120b)</option>
+            <option value="@cf/openai/gpt-oss-120b">@cf/openai/gpt-oss-120b</option>
+            <option value="gpt-oss-120b">gpt-oss-120b</option>
+            <option value="gpt-oss-20b">gpt-oss-20b</option>
+            <option value="vitrasau-local">vitrasau-local</option>
+          </select>
+          <div class="ltv-qp-btnrow" style="margin-bottom:2px">
+            <button type="button" id="ltv-qp-api-test">Kiểm tra API</button>
+            <button type="button" id="ltv-qp-api-save" style="background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700">Lưu &amp; Dịch lại</button>
+          </div>
+          <div class="ltv-qp-status" id="ltv-qp-api-status"></div>
+        </div>
+
         <div class="ltv-qp-row">
           <label>Âm lượng lồng tiếng</label>
           <span class="ltv-qp-val" id="ltv-qp-vol-val">${Math.round(S.dubVolume * 100)}%</span>
@@ -1028,9 +1060,6 @@ QUY TẮC BẮT BUỘC:
 
         <hr class="ltv-qp-divider">
         <label class="ltv-qp-check">
-          <input type="checkbox" id="ltv-qp-ai-api" ${S.aiEnabled ? 'checked' : ''}> Dịch tự nhiên bằng AI API <span id="ltv-qp-api-dot" class="ltv-qp-pill-sm">Chưa có key</span>
-        </label>
-        <label class="ltv-qp-check">
           <input type="checkbox" id="ltv-qp-shorts" ${S.dubShorts ? 'checked' : ''}> Tự lồng tiếng YouTube Shorts
         </label>
         <label class="ltv-qp-check">
@@ -1040,7 +1069,7 @@ QUY TẮC BẮT BUỘC:
           <input type="checkbox" id="ltv-qp-skipmusic" ${S.skipMusicVideo ? 'checked' : ''}> Tự bỏ qua video âm nhạc (MV/Bài hát)
         </label>
         <label class="ltv-qp-check">
-          <input type="checkbox" id="ltv-qp-filter" ${S.smartFilter ? 'checked' : ''}> Tự nhận diện & bỏ qua đoạn nhạc
+          <input type="checkbox" id="ltv-qp-filter" ${S.smartFilter ? 'checked' : ''}> Tự nhận diện &amp; bỏ qua đoạn nhạc
         </label>
         <label class="ltv-qp-check">
           <input type="checkbox" id="ltv-qp-subs" ${S.showSubs ? 'checked' : ''}> Hiện phụ đề tiếng Việt
@@ -1051,17 +1080,17 @@ QUY TẮC BẮT BUỘC:
         </div>
 
         <hr class="ltv-qp-divider">
-        <div class="ltv-qp-row">
-          <label>Kịch bản AI thủ công <span id="ltv-qp-ai-badge" class="ltv-qp-badge" style="display:none">AI</span></label>
-        </div>
-        <div class="ltv-qp-hint">Tuỳ chọn dán kịch bản riêng (nếu không dùng AI API tự động ở Popup extension).</div>
-        <div class="ltv-qp-btnrow">
-          <button type="button" id="ltv-qp-prompt">Lấy prompt + sub gốc</button>
-          <button type="button" id="ltv-qp-clear">Xóa bản dán</button>
-        </div>
-        <textarea id="ltv-qp-script" rows="4" placeholder="Dán bản dịch AI vào đây (mỗi dòng 1 câu, hoặc SRT/VTT đều được)…"></textarea>
-        <button type="button" id="ltv-qp-apply" class="ltv-qp-primary">Dùng bản dán này lồng tiếng</button>
-        <div class="ltv-qp-status" id="ltv-qp-ai-status"></div>
+        <details class="ltv-qp-details">
+          <summary>Kịch bản AI dán thủ công <span id="ltv-qp-ai-badge" class="ltv-qp-badge" style="display:none">AI</span></summary>
+          <div class="ltv-qp-hint">Copy prompt + sub gốc sang chatbot khác rồi dán kết quả vào đây.</div>
+          <div class="ltv-qp-btnrow">
+            <button type="button" id="ltv-qp-prompt">Lấy prompt + sub gốc</button>
+            <button type="button" id="ltv-qp-clear">Xóa bản dán</button>
+          </div>
+          <textarea id="ltv-qp-script" rows="4" placeholder="Dán bản dịch AI vào đây (mỗi dòng 1 câu, hoặc SRT/VTT đều được)…"></textarea>
+          <button type="button" id="ltv-qp-apply" class="ltv-qp-primary">Dùng bản dán này lồng tiếng</button>
+          <div class="ltv-qp-status" id="ltv-qp-ai-status"></div>
+        </details>
       </div>
     `;
 
@@ -1071,6 +1100,90 @@ QUY TẮC BẮT BUỘC:
     qp.querySelector('.ltv-qp-close').addEventListener('click', (e) => {
       e.stopPropagation();
       qp.classList.remove('show');
+    });
+
+    const engineSel = qp.querySelector('#ltv-qp-engine');
+    const apiPanel = qp.querySelector('#ltv-qp-api-panel');
+    const apiUrlInp = qp.querySelector('#ltv-qp-api-url');
+    const apiKeyInp = qp.querySelector('#ltv-qp-api-key');
+    const apiModelSel = qp.querySelector('#ltv-qp-api-model');
+    const apiStatusEl = qp.querySelector('#ltv-qp-api-status');
+    const apiSayMsg = (msg, isErr) => {
+      if (!apiStatusEl) return;
+      apiStatusEl.textContent = msg || '';
+      apiStatusEl.classList.toggle('err', !!isErr);
+    };
+
+    const saveInlineApi = async () => {
+      const normalized = CFG.normalizeApiBaseUrl(apiUrlInp.value);
+      const key = (apiKeyInp.value || '').trim();
+      const model = apiModelSel.value || CFG.DEFAULT_API_MODEL;
+      apiUrlInp.value = normalized;
+      S.aiBaseUrl = normalized;
+      S.aiModel = model;
+      chrome.storage.sync.set({ aiBaseUrl: normalized, aiModel: model });
+      await CFG.setApiKey(key);
+      return { baseUrl: normalized, apiKey: key, model };
+    };
+
+    engineSel.addEventListener('change', (e) => {
+      const useAi = e.target.value === 'ai';
+      S.aiEnabled = useAi;
+      chrome.storage.sync.set({ aiEnabled: useAi });
+      apiPanel.style.display = useAi ? 'block' : 'none';
+      syncQuickPopupValues(qp);
+    });
+
+    qp.querySelector('#ltv-qp-key-vis').addEventListener('click', (e) => {
+      e.stopPropagation();
+      apiKeyInp.type = apiKeyInp.type === 'password' ? 'text' : 'password';
+    });
+
+    qp.querySelector('#ltv-qp-api-test').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const cfg = await saveInlineApi();
+      if (!cfg.apiKey) {
+        apiSayMsg('Vui lòng dán API Key (Bearer Token từ /admin) trước.', true);
+        return;
+      }
+      apiSayMsg('Đang kiểm tra kết nối…', false);
+      try {
+        const res = await bg({ type: 'aiTest', baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model });
+        if (res.models && res.models.length) {
+          const prev = apiModelSel.value || cfg.model;
+          apiModelSel.textContent = '';
+          const dOpt = document.createElement('option');
+          dOpt.value = 'default';
+          dOpt.textContent = 'default (Tự động)';
+          apiModelSel.appendChild(dOpt);
+          res.models.forEach((m) => {
+            if (!m || !m.id || m.id === 'default') return;
+            const o = document.createElement('option');
+            o.value = m.id;
+            o.textContent = m.id;
+            apiModelSel.appendChild(o);
+          });
+          apiModelSel.value = prev;
+        }
+        const poolNote = res.poolKey ? ` · ${res.poolKey}` : '';
+        apiSayMsg(`Kết nối OK (${res.model}${poolNote})`, false);
+        syncQuickPopupValues(qp);
+      } catch (err) {
+        apiSayMsg('Lỗi: ' + ((err && err.message) || err), true);
+      }
+    });
+
+    qp.querySelector('#ltv-qp-api-save').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const cfg = await saveInlineApi();
+      if (cfg.apiKey) {
+        S.aiEnabled = true;
+        chrome.storage.sync.set({ aiEnabled: true });
+      }
+      syncQuickPopupValues(qp);
+      apiSayMsg('Đã lưu! Đang dịch lại video…', false);
+      const r = await retranslateCurrentVideo();
+      apiSayMsg(r.ok ? 'Đã áp dụng & dịch lại video.' : ('Lỗi: ' + r.error), !r.ok);
     });
 
     const vol = qp.querySelector('#ltv-qp-vol');
@@ -1107,7 +1220,6 @@ QUY TẮC BẮT BUỘC:
       });
     };
 
-    bindCheck('#ltv-qp-ai-api', 'aiEnabled');
     bindCheck('#ltv-qp-shorts', 'dubShorts');
     bindCheck('#ltv-qp-skipvi', 'skipVietnamese');
     bindCheck('#ltv-qp-skipmusic', 'skipMusicVideo');
@@ -1126,9 +1238,8 @@ QUY TẮC BẮT BUỘC:
 
     qp.querySelector('#ltv-qp-retranslate').addEventListener('click', async (e) => {
       e.stopPropagation();
-      aiSay('Đang xóa cache & dịch lại…');
-      const r = await retranslateCurrentVideo();
-      aiSay(r.ok ? 'Đang lồng tiếng với bản dịch mới.' : ('Lỗi: ' + r.error));
+      toast('Đang xóa cache & dịch lại video…', 2000);
+      await retranslateCurrentVideo();
     });
 
     qp.querySelector('#ltv-qp-prompt').addEventListener('click', async (e) => {
@@ -1194,7 +1305,10 @@ QUY TẮC BẮT BUỘC:
     });
 
     qp.addEventListener('click', (e) => e.stopPropagation());
-    qp.querySelector('#ltv-qp-script').addEventListener('click', (e) => e.stopPropagation());
+    ['#ltv-qp-script', '#ltv-qp-api-url', '#ltv-qp-api-key'].forEach((sel) => {
+      const el = qp.querySelector(sel);
+      if (el) el.addEventListener('click', (e) => e.stopPropagation());
+    });
 
     document.addEventListener('click', (e) => {
       if (!qp.contains(e.target) && !e.target.closest('.ltv-btn') && !e.target.closest('.ltv-shorts-gear')) {
@@ -1207,11 +1321,25 @@ QUY TẮC BẮT BUỘC:
 
   function syncQuickPopupValues(qp) {
     if (!qp) return;
+    qp.querySelector('#ltv-qp-engine').value = S.aiEnabled ? 'ai' : 'google';
+    qp.querySelector('#ltv-qp-api-panel').style.display = S.aiEnabled ? 'block' : 'none';
+    qp.querySelector('#ltv-qp-api-url').value = S.aiBaseUrl || CFG.DEFAULT_API_BASE_URL;
+    const mSel = qp.querySelector('#ltv-qp-api-model');
+    if (mSel) {
+      const mVal = S.aiModel || CFG.DEFAULT_API_MODEL;
+      if (!Array.from(mSel.options).some((o) => o.value === mVal)) {
+        const o = document.createElement('option');
+        o.value = mVal;
+        o.textContent = mVal;
+        mSel.appendChild(o);
+      }
+      mSel.value = mVal;
+    }
+
     qp.querySelector('#ltv-qp-vol').value = S.dubVolume;
     qp.querySelector('#ltv-qp-vol-val').textContent = Math.round(S.dubVolume * 100) + '%';
     qp.querySelector('#ltv-qp-voice').value = S.voice || '';
     qp.querySelector('#ltv-qp-pitch').value = String(S.pitch ?? 0);
-    qp.querySelector('#ltv-qp-ai-api').checked = !!S.aiEnabled;
     qp.querySelector('#ltv-qp-shorts').checked = !!S.dubShorts;
     qp.querySelector('#ltv-qp-skipvi').checked = !!S.skipVietnamese;
     qp.querySelector('#ltv-qp-skipmusic').checked = !!S.skipMusicVideo;
@@ -1219,13 +1347,18 @@ QUY TẮC BẮT BUỘC:
     qp.querySelector('#ltv-qp-subs').checked = !!S.showSubs;
 
     const dot = qp.querySelector('#ltv-qp-api-dot');
+    const keyInp = qp.querySelector('#ltv-qp-api-key');
     CFG.getApiKey().then((k) => {
+      if (keyInp && document.activeElement !== keyInp) keyInp.value = k || '';
       if (!dot) return;
-      if (k) {
-        dot.textContent = 'API sẵn sàng';
+      if (!S.aiEnabled) {
+        dot.textContent = 'Google Dịch';
+        dot.classList.remove('ready');
+      } else if (k) {
+        dot.textContent = 'AI API sẵn sàng';
         dot.classList.add('ready');
       } else {
-        dot.textContent = 'Nhập key ở Popup';
+        dot.textContent = 'Thiếu API Key';
         dot.classList.remove('ready');
       }
     }).catch(() => {});

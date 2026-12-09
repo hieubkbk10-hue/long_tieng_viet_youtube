@@ -197,16 +197,36 @@
     return { wrap, btn: b };
   }
 
+  function findVisibleShortsActionBar(reel) {
+    const selectors = [
+      'reel-action-bar-view-model',
+      '#actions',
+      'ytd-reel-player-overlay-renderer #actions',
+      '.action-container',
+    ];
+    const scopes = reel ? [reel, document] : [document];
+    for (const scope of scopes) {
+      for (const sel of selectors) {
+        const candidates = scope.querySelectorAll(sel);
+        for (const el of candidates) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width >= 28 && rect.height >= 80 &&
+              rect.right > 0 && rect.left < window.innerWidth &&
+              rect.bottom > 0 && rect.top < window.innerHeight) {
+            return el;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function mountControlButton({ onToggle, onOpenSettings }) {
     const mode = getMode();
 
     if (mode === 'shorts') {
       const reel = getActiveReel();
-      const actions = (reel && (
-        reel.querySelector('#actions') ||
-        reel.querySelector('ytd-reel-player-overlay-renderer #actions') ||
-        reel.querySelector('.action-container')
-      )) || document.querySelector('ytd-reel-video-renderer[is-active] #actions');
+      const actions = findVisibleShortsActionBar(reel);
 
       if (actions) {
         const existing = actions.querySelector('.ltv-shorts-wrap');
@@ -220,16 +240,14 @@
         return btn;
       }
 
-      // Fallback floating control gắn trên khung Shorts nếu YouTube đổi cấu trúc #actions
-      const container = getOverlayContainer();
-      if (!container) return null;
-      const existingFloat = container.querySelector(':scope > .ltv-shorts-float');
+      // Fallback nút nổi cố định trên viewport khi Shorts chưa dựng xong hoặc đổi DOM thanh action
+      const existingFloat = document.body.querySelector(':scope > .ltv-shorts-float');
       if (existingFloat) {
         removeStaleShortsButtons(existingFloat);
         return existingFloat.querySelector('.ltv-btn');
       }
       const { wrap, btn } = buildShortsControl({ onToggle, onOpenSettings, isFloating: true });
-      container.appendChild(wrap);
+      document.body.appendChild(wrap);
       removeStaleShortsButtons(wrap);
       return btn;
     }

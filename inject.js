@@ -216,7 +216,7 @@
     };
   }
 
-  function triggerPlayerCaptions(videoId) {
+  async function triggerPlayerCaptions(videoId) {
     try {
       const p = getActivePlayer();
       if (!p) return false;
@@ -224,23 +224,32 @@
         p.loadModule('captions');
       }
       if (typeof p.getOption === 'function' && typeof p.setOption === 'function') {
-        const current = p.getOption('captions', 'track');
-        const list = p.getOption('captions', 'tracklist');
+        let list = null;
+        for (let i = 0; i < 10; i++) {
+          list = p.getOption('captions', 'tracklist');
+          if (Array.isArray(list) && list.length) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
         if (Array.isArray(list) && list.length) {
+          const current = p.getOption('captions', 'track');
           const pick = list.find((t) => t.kind !== 'asr') || list[0];
           p.setOption('captions', 'track', {});
-          setTimeout(() => {
-            try {
-              p.setOption('captions', 'track', pick);
-              if (!current || !current.languageCode) {
-                setTimeout(() => {
-                  try { p.setOption('captions', 'track', {}); } catch {}
-                }, 1200);
-              }
-            } catch {}
-          }, 120);
+          await new Promise((r) => setTimeout(r, 120));
+          p.setOption('captions', 'track', pick);
+          if (!current || !current.languageCode) {
+            setTimeout(() => {
+              try { p.setOption('captions', 'track', {}); } catch {}
+            }, 1500);
+          }
           return true;
         }
+      }
+      if (typeof p.toggleSubtitles === 'function') {
+        p.toggleSubtitles();
+        setTimeout(() => {
+          try { p.toggleSubtitles(); } catch {}
+        }, 1200);
+        return true;
       }
     } catch {}
     return false;
@@ -260,7 +269,7 @@
     }
 
     if (e.data.type === 'triggerCaptions') {
-      const triggered = triggerPlayerCaptions(e.data.videoId);
+      const triggered = await triggerPlayerCaptions(e.data.videoId);
       window.postMessage({ source: 'ltv-page', type: 'triggered', id: e.data.id, payload: triggered }, '*');
       return;
     }

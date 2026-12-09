@@ -20,7 +20,7 @@
     duckGap: 0.4,
     dubVolume: 1,
     showSubs: false,
-    aiEnabled: true,
+    aiEnabled: false,
     aiBaseUrl: DEFAULT_API_BASE_URL,
     aiModel: DEFAULT_API_MODEL,
   };
