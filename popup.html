@@ -6,103 +6,273 @@
 <style>
   :root {
     --red: #da251d;
+    --red-hover: #be1f18;
     --gold: #ffcd00;
     --accent: #2563eb;
     --ok: #16a34a;
-    --bg: #fff;
-    --card: #f8fafc;
-    --fg: #1f1f1f;
-    --muted: #666;
+    --warn: #d97706;
+    --bg: #ffffff;
+    --surface: #f4f4f6;
+    --fg: #18181b;
+    --muted: #71717a;
     --line: #e4e4e7;
+    --seg-active: #ffffff;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #18181b;
-      --card: #222226;
+      --bg: #141418;
+      --surface: #1f1f25;
       --fg: #f4f4f5;
       --muted: #a1a1aa;
-      --line: #333338;
+      --line: #2d2d35;
+      --seg-active: #2e2e38;
     }
   }
+  * { box-sizing: border-box; }
   body {
-    width: 344px;
+    width: 324px;
     margin: 0;
-    padding: 14px 16px 16px;
+    padding: 12px 14px 14px;
     background: var(--bg);
     color: var(--fg);
-    font: 13px/1.4 "Segoe UI", Roboto, Arial, sans-serif;
+    font: 12.5px/1.4 "Segoe UI", Roboto, Arial, sans-serif;
   }
-  h1 {
-    font-size: 15px;
-    margin: 0 0 10px;
+
+  /* Header */
+  .head {
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-bottom: 10px;
   }
-  h1 .flag {
+  .flag {
     width: 22px;
-    height: 15px;
+    height: 16px;
+    border-radius: 3px;
     background: var(--red);
-    border-radius: 2px;
+    color: var(--gold);
+    font-size: 10.5px;
+    font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--gold);
-    font-size: 11px;
+    flex-shrink: 0;
   }
-  h1 .ver {
+  .title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .ver {
     margin-left: auto;
-    font-size: 11px;
-    font-weight: 500;
+    font-size: 10.5px;
     color: var(--muted);
   }
+
+  /* Primary Action Row */
+  .hero-row {
+    display: flex;
+    gap: 6px;
+  }
   #toggle {
-    width: 100%;
-    padding: 9px;
+    flex: 1;
+    padding: 9px 10px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
     background: var(--red);
     color: #fff;
-    font-weight: 600;
-    font-size: 14px;
+    font-weight: 700;
+    font-size: 13px;
     cursor: pointer;
-    transition: background .2s;
+    transition: background 0.15s ease;
   }
-  #toggle.off { background: #52525b; }
+  #toggle:hover { background: var(--red-hover); }
+  #toggle.off { background: #3f3f46; }
+  #toggle.off:hover { background: #52525b; }
+  #retranslateQuick {
+    width: 36px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--fg);
+    font-size: 15px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #retranslateQuick:hover { background: var(--line); }
+
   #status {
     color: var(--muted);
     margin: 6px 0 10px;
-    min-height: 18px;
-    font-size: 12px;
+    min-height: 17px;
+    font-size: 11.5px;
   }
-  label { display: block; margin: 8px 0 0; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .val { color: var(--muted); font-variant-numeric: tabular-nums; }
-  input[type=range], select { width: 100%; margin-top: 4px; }
-  input[type=text], input[type=password], select {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 6px 8px;
-    background: var(--bg);
-    color: var(--fg);
+
+  /* Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 6px;
-    font-size: 12px;
-    margin-top: 4px;
+    margin-bottom: 10px;
   }
-  .check {
+  .tab-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: var(--seg-active);
+    color: var(--fg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  }
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  /* Controls */
+  .sec { margin-bottom: 10px; }
+  .label-row {
     display: flex;
-    gap: 8px;
     align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .val {
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .mini-link {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+  }
+  .mini-link:hover { text-decoration: underline; }
+
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .seg-btn {
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 6px;
+    cursor: pointer;
+  }
+  .seg-btn:hover { color: var(--fg); }
+  .seg-btn.active {
+    background: var(--seg-active);
+    color: var(--fg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+  .seg-btn.active.accent {
+    background: var(--red);
+    color: #fff;
+  }
+
+  input[type=range] {
+    width: 100%;
+    margin: 0;
+    height: 4px;
+    accent-color: var(--red);
+    cursor: pointer;
+  }
+
+  .pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(113, 113, 122, 0.16);
+    color: var(--muted);
+  }
+  .pill.ok { background: rgba(22, 163, 74, 0.16); color: var(--ok); }
+  .pill.warn { background: rgba(217, 119, 6, 0.18); color: var(--warn); }
+  .pill.purple { background: #7c3aed; color: #fff; }
+
+  /* Switches */
+  .switch-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     cursor: pointer;
     user-select: none;
-    margin-top: 7px;
+    font-size: 12px;
   }
-  hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0 8px; }
+  .switch {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: rgba(113, 113, 122, 0.35);
+    transition: background 0.15s ease;
+  }
+  .switch-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+  }
+  .switch input:checked + .switch-track { background: var(--red); }
+  .switch input:checked + .switch-track::after { transform: translateX(14px); }
+
+  /* Card / Inputs */
   .card {
-    background: var(--card);
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 10px;
     margin-top: 10px;
   }
@@ -111,25 +281,26 @@
     align-items: center;
     justify-content: space-between;
     font-weight: 700;
-    font-size: 12.5px;
-    margin-bottom: 4px;
+    font-size: 12px;
+    margin-bottom: 6px;
   }
-  .pill {
-    font-size: 10px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: rgba(113, 113, 122, 0.2);
-    color: var(--muted);
+  .field { display: block; margin-top: 7px; font-size: 11px; color: var(--muted); }
+  input[type=text], input[type=password], select, textarea {
+    width: 100%;
+    padding: 6px 8px;
+    margin-top: 3px;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    font: 11.5px/1.4 inherit;
   }
-  .pill.ok { background: rgba(22, 163, 74, 0.18); color: var(--ok); }
-  .pill.purple { background: #7c3aed; color: #fff; }
-  .key-wrap { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
+  .key-wrap { display: flex; gap: 4px; align-items: center; margin-top: 3px; }
   .key-wrap input { margin-top: 0; flex: 1; }
   .icon-btn {
     padding: 5px 8px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: 7px;
     background: var(--bg);
     color: var(--fg);
     cursor: pointer;
@@ -139,7 +310,7 @@
   .btnrow button {
     flex: 1;
     padding: 6px 8px;
-    border-radius: 6px;
+    border-radius: 7px;
     border: 1px solid var(--line);
     background: var(--bg);
     color: var(--fg);
@@ -147,146 +318,183 @@
     font-size: 11.5px;
     font-weight: 600;
   }
-  .btnrow button:hover { background: rgba(128, 128, 128, 0.12); }
-  .btnrow button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-  .btnrow button.purple {
-    background: #7c3aed;
-    border-color: #7c3aed;
-    color: #fff;
-  }
-  .hint { color: var(--muted); font-size: 11px; margin-top: 4px; line-height: 1.4; }
-  .status-line { font-size: 11.5px; color: var(--muted); margin-top: 6px; min-height: 15px; word-break: break-word; }
+  .btnrow button:hover { background: var(--line); }
+  .btnrow button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btnrow button.purple { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .status-line { font-size: 11px; color: var(--muted); margin-top: 5px; min-height: 14px; word-break: break-word; }
   .status-line.ok { color: var(--ok); }
   .status-line.err { color: #ef4444; }
-  #test {
-    margin-top: 6px;
-    padding: 5px 12px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--fg);
-    cursor: pointer;
-    font-size: 12px;
-  }
-  #test:hover { background: rgba(128, 128, 128, 0.1); }
+
   details.manual-box {
     border: 1px dashed var(--line);
-    border-radius: 8px;
-    padding: 8px;
+    border-radius: 9px;
+    padding: 8px 10px;
     margin-top: 10px;
   }
   details.manual-box summary {
     cursor: pointer;
     font-weight: 600;
-    font-size: 12px;
+    font-size: 11.5px;
     display: flex;
     align-items: center;
     gap: 6px;
     list-style: none;
   }
-  details.manual-box textarea {
-    width: 100%;
-    box-sizing: border-box;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--bg);
-    color: var(--fg);
-    font: 11.5px/1.5 inherit;
-    padding: 6px;
-    margin-top: 6px;
-    resize: vertical;
+  .tip {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 10px;
+    text-align: center;
   }
-  .tip { color: var(--muted); font-size: 11.5px; margin-top: 12px; line-height: 1.5; }
 </style>
 </head>
 <body>
-  <h1>
-    <span class="flag">★</span>Lồng tiếng Việt YouTube
-    <span class="ver">v1.2.1</span>
-  </h1>
-  <button id="toggle" class="off">Bật lồng tiếng video này</button>
-  <div id="status"></div>
-
-  <label class="check"><input type="checkbox" id="autoStart"> Tự lồng tiếng khi mở video</label>
-  <label class="check"><input type="checkbox" id="dubShorts"> Tự lồng tiếng YouTube Shorts</label>
-  <label class="check"><input type="checkbox" id="skipVietnamese"> Tự bỏ qua video tiếng Việt</label>
-  <label class="check"><input type="checkbox" id="skipMusicVideo"> Tự bỏ qua video âm nhạc (MV / Bài hát)</label>
-  <label class="check"><input type="checkbox" id="smartFilter"> Tự nhận diện &amp; bỏ qua đoạn nhạc / lời hát</label>
-  <label class="check"><input type="checkbox" id="showSubs"> Hiện phụ đề tiếng Việt</label>
-
-  <div class="card">
-    <div class="card-head">
-      <span>Nguồn dịch &amp; AI API</span>
-      <span id="apiPill" class="pill">Google Dịch</span>
-    </div>
-    <label class="check" style="margin-top:4px">
-      <input type="checkbox" id="aiEnabled"> Dùng AI API thay Google Dịch (tự lọc lời hát)
-    </label>
-    <label>API Base URL
-      <input type="text" id="aiBaseUrl" placeholder="https://free-api.vitrasau.info.vn/api/v1">
-    </label>
-    <label>API Key (Bearer Token từ /admin)
-      <div class="key-wrap">
-        <input type="password" id="aiApiKey" placeholder="Dán token tạo ở free-api.vitrasau.info.vn/admin…">
-        <button type="button" id="toggleKeyVis" class="icon-btn" title="Hiện/ẩn API Key">👁</button>
-      </div>
-    </label>
-    <label>Model AI
-      <select id="aiModel">
-        <option value="default">default (Tự động — gpt-oss-120b)</option>
-        <option value="@cf/openai/gpt-oss-120b">@cf/openai/gpt-oss-120b</option>
-        <option value="gpt-oss-120b">gpt-oss-120b</option>
-        <option value="gpt-oss-20b">gpt-oss-20b</option>
-        <option value="vitrasau-local">vitrasau-local</option>
-      </select>
-    </label>
-    <div class="btnrow">
-      <button type="button" id="testApi">Kiểm tra &amp; Tải model</button>
-      <button type="button" id="saveApiRetranslate" class="primary">Lưu &amp; Dịch lại</button>
-    </div>
-    <div id="apiStatus" class="status-line"></div>
-    <div class="hint">Khi chưa nhập key hoặc API lỗi, tiện ích tự động chuyển về Google Dịch dự phòng.</div>
+  <div class="head">
+    <span class="flag">★</span>
+    <h1 class="title">Lồng tiếng Việt YouTube</h1>
+    <span class="ver">v1.3.1</span>
   </div>
 
-  <hr>
-  <label>Giọng đọc
-    <select id="voice"></select>
-  </label>
-  <label>Tone giọng (Pitch)
-    <select id="pitch">
-      <option value="-8">Trầm ấm (-8Hz)</option>
-      <option value="0">Chuẩn (0Hz)</option>
-      <option value="5">Thanh thoát (+5Hz)</option>
-    </select>
-  </label>
-  <button id="test">▶ Nghe thử giọng</button>
+  <div class="hero-row">
+    <button id="toggle" class="off">Bật lồng tiếng video này</button>
+    <button id="retranslateQuick" type="button" title="Xóa cache & dịch lại video này">↻</button>
+  </div>
+  <div id="status"></div>
 
-  <label><div class="row"><span>Tốc độ đọc cơ bản</span><span class="val" id="rateVal"></span></div>
-    <input type="range" id="rate" min="0.8" max="1.6" step="0.05"></label>
-  <label><div class="row"><span>Âm gốc khi đang đọc</span><span class="val" id="duckSpeakingVal"></span></div>
-    <input type="range" id="duckSpeaking" min="0" max="0.6" step="0.05"></label>
-  <label><div class="row"><span>Âm gốc lúc nghỉ</span><span class="val" id="duckGapVal"></span></div>
-    <input type="range" id="duckGap" min="0" max="1" step="0.05"></label>
-  <label><div class="row"><span>Âm lượng lồng tiếng</span><span class="val" id="dubVolumeVal"></span></div>
-    <input type="range" id="dubVolume" min="0.3" max="1" step="0.05"></label>
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-tab="main">Điều khiển</button>
+    <button type="button" class="tab-btn" data-tab="adv">Nâng cao &amp; AI</button>
+  </div>
 
-  <details class="manual-box">
-    <summary>Kịch bản AI dán thủ công <span id="aiBadge" class="pill purple" style="display:none">Đang dùng</span></summary>
-    <div class="hint">Dùng khi muốn tự copy prompt + sub gốc sang chatbot khác rồi dán lại.</div>
-    <div class="btnrow">
-      <button type="button" id="getPrompt">Lấy prompt + sub gốc</button>
-      <button type="button" id="clearAi">Xóa bản dán</button>
+  <!-- TAB 1: ĐIỀU KHIỂN NHANH -->
+  <div id="pane-main" class="pane active">
+    <div class="sec">
+      <div class="label-row">
+        <span>Nguồn dịch</span>
+        <span id="apiPill" class="pill ok">Miễn phí</span>
+      </div>
+      <div class="seg" id="engineSeg">
+        <button type="button" class="seg-btn" data-engine="google">Google Dịch</button>
+        <button type="button" class="seg-btn" data-engine="ai">AI API</button>
+      </div>
     </div>
-    <textarea id="aiScript" rows="5" placeholder="Dán bản dịch AI vào đây (mỗi dòng 1 câu, hoặc SRT/VTT)…"></textarea>
-    <div class="btnrow"><button type="button" id="useAi" class="purple">Dùng bản dán này lồng tiếng</button></div>
-    <div id="aiStatus" class="status-line"></div>
-  </details>
 
-  <div class="tip">Phím tắt: <b>Alt+V</b> hoặc nút <b>VI</b> trên trình phát (hỗ trợ cả <b>YouTube Shorts</b>).</div>
+    <div class="sec">
+      <div class="label-row">
+        <span>Giọng đọc</span>
+        <button type="button" id="test" class="mini-link">▶ Nghe thử</button>
+      </div>
+      <div class="seg" id="voiceSeg">
+        <button type="button" class="seg-btn" data-voice="">Hoài My</button>
+        <button type="button" class="seg-btn" data-voice="ms-namminh">Nam Minh</button>
+        <button type="button" class="seg-btn" data-voice="google">Google</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="label-row"><span>Tone giọng</span></div>
+      <div class="seg" id="pitchSeg">
+        <button type="button" class="seg-btn" data-pitch="-8">Trầm</button>
+        <button type="button" class="seg-btn" data-pitch="0">Chuẩn</button>
+        <button type="button" class="seg-btn" data-pitch="5">Thanh</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="label-row"><span>Âm lượng đọc</span><span class="val" id="dubVolumeVal">100%</span></div>
+      <input type="range" id="dubVolume" min="0.2" max="1" step="0.05">
+    </div>
+
+    <div class="sec">
+      <div class="label-row"><span>Tốc độ đọc cơ bản</span><span class="val" id="rateVal">×1.10</span></div>
+      <input type="range" id="rate" min="0.8" max="1.6" step="0.05">
+    </div>
+
+    <div class="switch-list">
+      <label class="switch-row">
+        <span>Hiện phụ đề tiếng Việt</span>
+        <span class="switch"><input type="checkbox" id="showSubs"><span class="switch-track"></span></span>
+      </label>
+      <label class="switch-row">
+        <span>Tự bật khi mở video</span>
+        <span class="switch"><input type="checkbox" id="autoStart"><span class="switch-track"></span></span>
+      </label>
+      <label class="switch-row">
+        <span>Tự bật YouTube Shorts</span>
+        <span class="switch"><input type="checkbox" id="dubShorts"><span class="switch-track"></span></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- TAB 2: NÂNG CAO & AI -->
+  <div id="pane-adv" class="pane">
+    <div class="switch-list">
+      <label class="switch-row">
+        <span>Tự bỏ qua video tiếng Việt</span>
+        <span class="switch"><input type="checkbox" id="skipVietnamese"><span class="switch-track"></span></span>
+      </label>
+      <label class="switch-row">
+        <span>Tự bỏ qua MV / Bài hát</span>
+        <span class="switch"><input type="checkbox" id="skipMusicVideo"><span class="switch-track"></span></span>
+      </label>
+      <label class="switch-row">
+        <span>Lọc đoạn nhạc nền / lời hát</span>
+        <span class="switch"><input type="checkbox" id="smartFilter"><span class="switch-track"></span></span>
+      </label>
+    </div>
+
+    <div class="sec" style="margin-top:10px">
+      <div class="label-row"><span>Âm gốc khi đang đọc</span><span class="val" id="duckSpeakingVal">15%</span></div>
+      <input type="range" id="duckSpeaking" min="0" max="0.6" step="0.05">
+    </div>
+    <div class="sec">
+      <div class="label-row"><span>Âm gốc lúc nghỉ</span><span class="val" id="duckGapVal">40%</span></div>
+      <input type="range" id="duckGap" min="0" max="1" step="0.05">
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span>Cấu hình AI API (Tùy chọn)</span>
+        <span id="apiPillAdv" class="pill">Google Dịch</span>
+      </div>
+      <label class="field">API Base URL
+        <input type="text" id="aiBaseUrl" placeholder="https://free-api.vitrasau.info.vn/api/v1">
+      </label>
+      <label class="field">API Key (Bearer Token)
+        <div class="key-wrap">
+          <input type="password" id="aiApiKey" placeholder="Dán token vào đây…">
+          <button type="button" id="toggleKeyVis" class="icon-btn" title="Hiện/ẩn API Key">👁</button>
+        </div>
+      </label>
+      <label class="field">Model AI
+        <select id="aiModel">
+          <option value="default">default (Tự động — gpt-oss-120b)</option>
+          <option value="@cf/openai/gpt-oss-120b">@cf/openai/gpt-oss-120b</option>
+          <option value="gpt-oss-120b">gpt-oss-120b</option>
+          <option value="gpt-oss-20b">gpt-oss-20b</option>
+          <option value="vitrasau-local">vitrasau-local</option>
+        </select>
+      </label>
+      <div class="btnrow">
+        <button type="button" id="testApi">Kiểm tra</button>
+        <button type="button" id="saveApiRetranslate" class="primary">Lưu &amp; Dịch lại</button>
+      </div>
+      <div id="apiStatus" class="status-line"></div>
+    </div>
+
+    <details class="manual-box">
+      <summary>Dán kịch bản thủ công <span id="aiBadge" class="pill purple" style="display:none">Đang dùng</span></summary>
+      <div class="btnrow">
+        <button type="button" id="getPrompt">Copy sub gốc</button>
+        <button type="button" id="clearAi">Xóa bản dán</button>
+      </div>
+      <textarea id="aiScript" rows="4" placeholder="Dán bản dịch vào đây (mỗi dòng 1 câu, hoặc SRT/VTT)…"></textarea>
+      <div class="btnrow"><button type="button" id="useAi" class="purple">Dùng bản dán này</button></div>
+      <div id="aiStatus" class="status-line"></div>
+    </details>
+  </div>
+
+  <div class="tip">Phím tắt: <b>Alt+V</b> · Chuột phải nút <b>VI</b> để mở bảng nhanh</div>
   <script src="shared-config.js"></script>
   <script src="popup.js"></script>
 </body>

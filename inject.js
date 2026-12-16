@@ -220,6 +220,9 @@
     try {
       const p = getActivePlayer();
       if (!p) return false;
+      const before = findCaptured(videoId);
+      if (before && before.includes('pot=')) return true;
+
       if (typeof p.loadModule === 'function') {
         p.loadModule('captions');
       }
@@ -236,10 +239,15 @@
           p.setOption('captions', 'track', {});
           await new Promise((r) => setTimeout(r, 120));
           p.setOption('captions', 'track', pick);
+          for (let k = 0; k < 8; k++) {
+            await new Promise((r) => setTimeout(r, 150));
+            const cap = findCaptured(videoId);
+            if (cap && cap.includes('pot=')) break;
+          }
           if (!current || !current.languageCode) {
             setTimeout(() => {
               try { p.setOption('captions', 'track', {}); } catch {}
-            }, 1500);
+            }, 900);
           }
           return true;
         }

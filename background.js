@@ -303,7 +303,7 @@ async function translateWithAi(texts, cfg, meta) {
     }
   }
   if (missingIdx.length > 0 && missingIdx.length <= Math.ceil(texts.length * 0.4)) {
-    const filled = await translateGoogle(missingIdx.map((i) => texts[i]));
+    const filled = await translateGoogle(missingIdx.map((i) => texts[i]), meta && meta.sourceLang);
     missingIdx.forEach((idx, k) => {
       parsed[idx] = { text: filled[k] || texts[idx], skipMusic: false };
     });
@@ -399,26 +399,171 @@ async function testAiConnection(msg) {
   };
 }
 
-// ---------- Google Dịch (Miễn phí / Dự phòng) ----------
-async function gtx(q) {
-  const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + TL +
-    '&dt=t&q=' + encodeURIComponent(q);
-  for (let attempt = 0; ; attempt++) {
-    const r = await fetch(url);
-    if (r.ok) {
-      const data = await r.json();
-      return (data[0] || []).map((p) => p[0] || '').join('');
+// ---------- Google Dịch (Miễn phí / Dự phòng — đa endpoint chống 429 & giữ đúng 1-1 từng câu) ----------
+function normalizeGoogleLang(raw) {
+  const s = String(raw || '').trim().replace(/^a\./i, '');
+  if (!s) return 'auto';
+  const lower = s.toLowerCase();
+  if (lower === 'auto') return 'auto';
+  if (lower === 'zh-hans' || lower === 'zh-cn' || lower === 'zh-sg') return 'zh-CN';
+  if (lower === 'zh-hant' || lower === 'zh-tw' || lower === 'zh-hk') return 'zh-TW';
+  if (lower.startsWith('zh')) return 'zh-CN';
+  if (lower === 'iw') return 'he';
+  if (lower === 'fil') return 'tl';
+  const base = lower.split(/[-_]/)[0];
+  return /^[a-z]{2,3}$/.test(base) ? base : 'auto';
+}
+
+function parseDictBatchResponse(data, expectedLen) {
+  if (typeof data === 'string') {
+    return expectedLen === 1 ? [data.trim()] : null;
+  }
+  if (!Array.isArray(data)) return null;
+
+  // Khi sl=auto và chỉ có 1 câu, đôi khi trả về ["bản dịch", "en"]
+  if (expectedLen === 1 && data.length === 2 && typeof data[0] === 'string' && typeof data[1] === 'string' && data[1].length <= 8) {
+    return [data[0].trim()];
+  }
+
+  if (data.length !== expectedLen) return null;
+  const out = [];
+  for (let i = 0; i < data.length; i++) {
+    const item = data[i];
+    if (typeof item === 'string') {
+      out.push(item.trim());
+    } else if (Array.isArray(item) && typeof item[0] === 'string') {
+      out.push(item[0].trim());
+    } else {
+      return null;
     }
-    if (attempt >= 2 || (r.status !== 429 && r.status < 500)) throw new Error('Google Dịch lỗi HTTP ' + r.status);
-    await wait(1000 * (attempt + 1));
+  }
+  return out;
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...(options || {}), signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function translateGoogle(texts) {
-  const lines = (await gtx(texts.join('\n'))).split('\n').map((s) => s.trim());
-  if (lines.length === texts.length) return lines;
-  const out = [];
-  for (const t of texts) out.push((await gtx(t)).trim());
+async function googleDictBatch(texts, sl, host) {
+  const url = `https://${host}/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${TL}`;
+  const body = new URLSearchParams(texts.map((t) => ['q', String(t || '')])).toString();
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8',
+        'Accept': 'application/json, text/plain, */*',
+      },
+      body,
+    }, 15000);
+
+    if (r.ok) {
+      const data = await r.json();
+      const parsed = parseDictBatchResponse(data, texts.length);
+      if (parsed) return parsed;
+      throw new Error(`Google Dịch (${host}) trả về sai định dạng`);
+    }
+
+    const err = new Error(`Google Dịch (${host}) lỗi HTTP ${r.status}`);
+    err.status = r.status;
+    if (attempt === 0 && r.status >= 500 && r.status < 600) {
+      await wait(600);
+      continue;
+    }
+    throw err;
+  }
+  throw new Error(`Google Dịch (${host}) thất bại`);
+}
+
+async function gtxSingle(q, sl) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${TL}&dt=t`;
+  const body = new URLSearchParams({ q: String(q || '') }).toString();
+  const r = await fetchWithTimeout(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+    body,
+  }, 15000);
+  if (!r.ok) {
+    const err = new Error('Google Dịch (gtx) lỗi HTTP ' + r.status);
+    err.status = r.status;
+    throw err;
+  }
+  const data = await r.json();
+  return (data[0] || []).map((p) => p[0] || '').join('');
+}
+
+async function translateGoogleChunk(texts, sl) {
+  if (!texts.length) return [];
+  const hosts = ['translate.googleapis.com', 'clients5.google.com'];
+  let lastErr = null;
+
+  for (const host of hosts) {
+    try {
+      return await googleDictBatch(texts, sl, host);
+    } catch (err) {
+      lastErr = err;
+      // Nếu batch quá lớn (400/413/414), chia đôi ngay thay vì bỏ cuộc
+      if ((err.status === 400 || err.status === 413 || err.status === 414) && texts.length > 1) {
+        const mid = Math.ceil(texts.length / 2);
+        const left = await translateGoogleChunk(texts.slice(0, mid), sl);
+        const right = await translateGoogleChunk(texts.slice(mid), sl);
+        return left.concat(right);
+      }
+    }
+  }
+
+  // Fallback cuối cùng: client=gtx với cơ chế chia đôi an toàn
+  try {
+    const joined = texts.map((t) => String(t || '').replace(/\r?\n+/g, ' ').trim()).join('\n');
+    const translated = await gtxSingle(joined, sl);
+    const lines = translated.split('\n').map((s) => s.trim());
+    if (lines.length === texts.length) return lines;
+    if (texts.length > 1) {
+      const mid = Math.ceil(texts.length / 2);
+      const left = await translateGoogleChunk(texts.slice(0, mid), sl);
+      const right = await translateGoogleChunk(texts.slice(mid), sl);
+      return left.concat(right);
+    }
+    return [translated.trim()];
+  } catch (err) {
+    throw lastErr || err;
+  }
+}
+
+async function translateGoogle(texts, sourceLang) {
+  if (!Array.isArray(texts) || !texts.length) return [];
+  const sl = normalizeGoogleLang(sourceLang);
+  const cleanTexts = texts.map((t) => String(t || '').replace(/\r?\n+/g, ' ').trim());
+
+  // Chia sub-batch tối ưu (<= 20 câu, <= 2200 ký tự) để POST nhanh và không bao giờ bị cắt/429
+  const out = new Array(cleanTexts.length).fill('');
+  let idx = 0;
+  while (idx < cleanTexts.length) {
+    const chunkIndices = [];
+    const chunkTexts = [];
+    let chars = 0;
+    while (idx < cleanTexts.length && chunkIndices.length < 20) {
+      const t = cleanTexts[idx];
+      if (!t) { idx++; continue; }
+      if (chunkIndices.length > 0 && chars + t.length > 2200) break;
+      chunkIndices.push(idx);
+      chunkTexts.push(t);
+      chars += t.length + 8;
+      idx++;
+    }
+    if (!chunkTexts.length) break;
+    const translated = await translateGoogleChunk(chunkTexts, sl);
+    for (let k = 0; k < chunkIndices.length; k++) {
+      out[chunkIndices[k]] = translated[k] || chunkTexts[k];
+    }
+  }
   return out;
 }
 
@@ -428,13 +573,14 @@ async function handleTranslate(texts, meta) {
     return { items: [], provider: 'none' };
   }
 
+  const sourceLang = meta && meta.sourceLang;
   const cfg = await loadAiConfig();
   if (cfg.enabled && cfg.apiKey) {
     try {
       return await translateWithAi(texts, cfg, meta);
     } catch (err) {
       console.warn('[LTV] AI API lỗi, fallback sang Google Dịch:', err);
-      const fallbackLines = await translateGoogle(texts);
+      const fallbackLines = await translateGoogle(texts, sourceLang);
       return {
         items: fallbackLines.map((t) => ({ text: t, skipMusic: false })),
         provider: 'google',
@@ -443,7 +589,7 @@ async function handleTranslate(texts, meta) {
     }
   }
 
-  const lines = await translateGoogle(texts);
+  const lines = await translateGoogle(texts, sourceLang);
   return {
     items: lines.map((t) => ({ text: t, skipMusic: false })),
     provider: 'google',
@@ -631,5 +777,8 @@ if (typeof module !== 'undefined' && module.exports) {
     buildAiMessages,
     stripReasoningAndFences,
     parseAiTranslationResponse,
+    normalizeGoogleLang,
+    parseDictBatchResponse,
+    translateGoogle,
   };
 }

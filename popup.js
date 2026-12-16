@@ -3,7 +3,6 @@
 
   const CFG = window.LTVConfig;
   const DEFAULTS = CFG.DEFAULTS;
-  const VI = /^vi([-_]|$)/i;
   const $ = (id) => document.getElementById(id);
 
   const fmt = {
@@ -21,47 +20,36 @@
     chrome.storage.sync.set({ [k]: v });
   };
 
-  function viVoices() {
-    return speechSynthesis.getVoices().filter((v) => VI.test(v.lang));
-  }
-
-  function fillVoices() {
-    const sel = $('voice');
-    sel.textContent = '';
-    const add = (value, label) => {
-      const o = document.createElement('option');
-      o.value = value;
-      o.textContent = label;
-      sel.appendChild(o);
-    };
-
-    add('', 'Microsoft Hoài My (Tự nhiên - Nữ)');
-    add('ms-namminh', 'Microsoft Nam Minh (Tự nhiên - Nam)');
-
-    viVoices().forEach((v) => {
-      if (!/hoaimy|namminh/i.test(v.name)) {
-        add(v.name, v.name);
-      }
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tabName);
     });
-
-    add('google', 'Google Dịch (Dự phòng)');
-    sel.value = settings.voice;
-    if (sel.value !== settings.voice) sel.value = '';
+    document.querySelectorAll('.pane').forEach((p) => {
+      p.classList.toggle('active', p.id === 'pane-' + tabName);
+    });
   }
 
-  function updateApiPill() {
-    const pill = $('apiPill');
-    if (!pill) return;
-    if (!settings.aiEnabled) {
-      pill.textContent = 'Google Dịch (Mặc định)';
-      pill.className = 'pill';
-    } else if (apiKeyValue) {
-      pill.textContent = 'AI API sẵn sàng';
-      pill.className = 'pill ok';
-    } else {
-      pill.textContent = 'Thiếu API Key';
-      pill.className = 'pill';
-    }
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  function updateApiPills() {
+    const text = !settings.aiEnabled
+      ? 'Miễn phí'
+      : apiKeyValue
+        ? 'AI sẵn sàng'
+        : 'Thiếu Key';
+    const cls = !settings.aiEnabled
+      ? 'pill ok'
+      : apiKeyValue
+        ? 'pill ok'
+        : 'pill warn';
+    ['apiPill', 'apiPillAdv'].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = cls;
+    });
   }
 
   function setApiStatus(msg, kind = '') {
@@ -91,14 +79,14 @@
 
     const defOpt = document.createElement('option');
     defOpt.value = 'default';
-    defOpt.textContent = 'default (Model mặc định của Gateway)';
+    defOpt.textContent = 'default (Tự động)';
     sel.appendChild(defOpt);
 
     models.forEach((m) => {
       if (!m || !m.id || m.id === 'default') return;
       const opt = document.createElement('option');
       opt.value = m.id;
-      const suffix = m.default ? ' ★ mặc định' : (m.alias_for ? ` → ${m.alias_for}` : '');
+      const suffix = m.default ? ' ★' : (m.alias_for ? ` → ${m.alias_for}` : '');
       opt.textContent = `${m.id}${suffix}`;
       sel.appendChild(opt);
     });
@@ -107,12 +95,30 @@
     sel.value = prev;
   }
 
+  function renderSegmented() {
+    const engine = settings.aiEnabled ? 'ai' : 'google';
+    document.querySelectorAll('#engineSeg .seg-btn').forEach((b) => {
+      const on = b.dataset.engine === engine;
+      b.classList.toggle('active', on);
+      b.classList.toggle('accent', on);
+    });
+
+    const voice = (settings.voice === 'ms-namminh' || settings.voice === 'google') ? settings.voice : '';
+    document.querySelectorAll('#voiceSeg .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.voice === voice);
+    });
+
+    const pitch = String(settings.pitch ?? 0);
+    document.querySelectorAll('#pitchSeg .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pitch === pitch);
+    });
+  }
+
   function render() {
-    ['autoStart', 'dubShorts', 'skipVietnamese', 'skipMusicVideo', 'smartFilter', 'showSubs', 'aiEnabled'].forEach((k) => {
+    ['autoStart', 'dubShorts', 'skipVietnamese', 'skipMusicVideo', 'smartFilter', 'showSubs'].forEach((k) => {
       if ($(k)) $(k).checked = !!settings[k];
     });
 
-    $('pitch').value = String(settings.pitch ?? 0);
     if ($('aiBaseUrl')) $('aiBaseUrl').value = settings.aiBaseUrl || CFG.DEFAULT_API_BASE_URL;
     if ($('aiApiKey')) $('aiApiKey').value = apiKeyValue;
     if ($('aiModel')) {
@@ -126,8 +132,9 @@
         $(k + 'Val').textContent = fmt[k](settings[k]);
       }
     }
-    fillVoices();
-    updateApiPill();
+
+    renderSegmented();
+    updateApiPills();
   }
 
   Promise.all([
@@ -139,14 +146,39 @@
     render();
   });
 
-  speechSynthesis.addEventListener('voiceschanged', fillVoices);
+  // Segmented listeners
+  document.querySelectorAll('#engineSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const useAi = btn.dataset.engine === 'ai';
+      save('aiEnabled', useAi);
+      renderSegmented();
+      updateApiPills();
+      if (useAi && !apiKeyValue) {
+        switchTab('adv');
+        setApiStatus('Dán API Key bên dưới để dùng AI API (hoặc chuyển lại Google Dịch).', 'err');
+      } else {
+        sendToTab({ type: 'retranslate' }, () => query('status'), true);
+      }
+    });
+  });
 
-  ['autoStart', 'dubShorts', 'skipVietnamese', 'skipMusicVideo', 'smartFilter', 'showSubs', 'aiEnabled'].forEach((k) => {
+  document.querySelectorAll('#voiceSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      save('voice', btn.dataset.voice || '');
+      renderSegmented();
+    });
+  });
+
+  document.querySelectorAll('#pitchSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      save('pitch', Number(btn.dataset.pitch || 0));
+      renderSegmented();
+    });
+  });
+
+  ['autoStart', 'dubShorts', 'skipVietnamese', 'skipMusicVideo', 'smartFilter', 'showSubs'].forEach((k) => {
     if ($(k)) {
-      $(k).addEventListener('change', (e) => {
-        save(k, e.target.checked);
-        if (k === 'aiEnabled') updateApiPill();
-      });
+      $(k).addEventListener('change', (e) => save(k, e.target.checked));
     }
   });
 
@@ -160,8 +192,6 @@
     }
   });
 
-  $('voice').addEventListener('change', (e) => save('voice', e.target.value));
-  $('pitch').addEventListener('change', (e) => save('pitch', Number(e.target.value)));
   $('aiModel').addEventListener('change', (e) => save('aiModel', e.target.value));
 
   $('toggleKeyVis').addEventListener('click', () => {
@@ -190,7 +220,7 @@
     save('aiBaseUrl', normalized);
     save('aiModel', model);
     apiKeyValue = await CFG.setApiKey(key);
-    updateApiPill();
+    updateApiPills();
 
     return { baseUrl: normalized, apiKey: apiKeyValue, model };
   }
@@ -202,18 +232,18 @@
     const btn = $('testApi');
     const cfg = await saveApiInputs();
     if (!cfg.apiKey) {
-      setApiStatus('Hãy nhập API Key (Bearer Token từ /admin) trước khi kiểm tra.', 'err');
+      setApiStatus('Hãy nhập API Key trước khi kiểm tra.', 'err');
       return;
     }
 
     const granted = await ensureHostPermissionFor(cfg.baseUrl);
     if (!granted) {
-      setApiStatus('Trình duyệt chưa cấp quyền truy cập tới domain API này.', 'err');
+      setApiStatus('Trình duyệt chưa cấp quyền truy cập domain API này.', 'err');
       return;
     }
 
     btn.disabled = true;
-    setApiStatus('Đang kiểm tra kết nối tới AI Pool Gateway…');
+    setApiStatus('Đang kiểm tra kết nối…');
 
     chrome.runtime.sendMessage({
       type: 'aiTest',
@@ -225,16 +255,15 @@
       if (chrome.runtime.lastError || !r || !r.ok) {
         const msg = (chrome.runtime.lastError && chrome.runtime.lastError.message) ||
           (r && r.error) || 'Không thể kết nối API.';
-        setApiStatus('Lỗi kết nối: ' + msg, 'err');
+        setApiStatus('Lỗi: ' + msg, 'err');
         return;
       }
       const res = r.result;
       if (res.models && res.models.length) {
         populateModels(res.models);
       }
-      const poolNote = res.poolKey ? ` · Pool key: ${res.poolKey}` : '';
-      const countNote = res.models && res.models.length ? ` · ${res.models.length} model` : '';
-      setApiStatus(`Kết nối OK (${res.model}${poolNote}${countNote})`, 'ok');
+      const poolNote = res.poolKey ? ` · ${res.poolKey}` : '';
+      setApiStatus(`Kết nối OK (${res.model}${poolNote})`, 'ok');
     });
   });
 
@@ -242,29 +271,27 @@
     const cfg = await saveApiInputs();
     if (cfg.apiKey) {
       await ensureHostPermissionFor(cfg.baseUrl);
-      if (!settings.aiEnabled) {
-        save('aiEnabled', true);
-        if ($('aiEnabled')) $('aiEnabled').checked = true;
-        updateApiPill();
-      }
+      save('aiEnabled', true);
+      renderSegmented();
+      updateApiPills();
     }
-    setApiStatus('Đã lưu cấu hình. Đang dịch lại video hiện tại…');
+    setApiStatus('Đã lưu. Đang dịch lại video…');
     sendToTab({ type: 'retranslate' }, (r) => {
       if (r && r.ok) {
-        setApiStatus('Đã gửi lệnh dịch lại video bằng cấu hình mới!', 'ok');
+        setApiStatus('Đã dịch lại bằng cấu hình mới!', 'ok');
         query('status');
       } else {
-        setApiStatus('Đã lưu cấu hình API.' + (r && r.error ? ` (${r.error})` : ''), 'ok');
+        setApiStatus('Đã lưu cấu hình.' + (r && r.error ? ` (${r.error})` : ''), 'ok');
       }
-    });
+    }, true);
   });
 
   // ---------- Nghe thử giọng ----------
   let testAudio = null;
   $('test').addEventListener('click', () => {
-    const text = 'Xin chào, đây là giọng lồng tiếng Việt chuẩn cho video YouTube và YouTube Shorts của bạn.';
+    const text = 'Xin chào, đây là giọng lồng tiếng Việt cho YouTube và YouTube Shorts.';
     const btn = $('test');
-    btn.textContent = '⏳ Đang tải...';
+    btn.textContent = '⏳ Đang tải…';
 
     if (testAudio) {
       testAudio.pause();
@@ -278,7 +305,7 @@
       rate: settings.rate,
       pitch: settings.pitch,
     }, (r) => {
-      btn.textContent = '▶ Nghe thử giọng';
+      btn.textContent = '▶ Nghe thử';
       if (!r || !r.ok) {
         alert('Không phát được âm thanh: ' + ((r && r.error) || 'Lỗi kết nối'));
         return;
@@ -305,16 +332,13 @@
     });
   }
 
-  let activeTabId = null;
-
   function query(type) {
     findActiveTab((tab) => {
       if (!tab || !tab.id) {
         showStatus(null);
         return;
       }
-      activeTabId = tab.id;
-      chrome.tabs.sendMessage(activeTabId, { type }, (r) => {
+      chrome.tabs.sendMessage(tab.id, { type }, (r) => {
         if (chrome.runtime.lastError) {
           showStatus(null);
           return;
@@ -327,14 +351,12 @@
   function showStatus(r) {
     const btn = $('toggle');
     if (!r) {
-      btn.disabled = false;
       btn.className = 'off';
       btn.textContent = 'Bật lồng tiếng video này';
-      $('status').textContent = 'Chưa kết nối tới video (F5 lại trang YouTube nếu vừa cài lại extension).';
+      $('status').textContent = 'Chưa kết nối tới YouTube (F5 lại trang sau khi reload extension).';
       return;
     }
     if (!r.videoId) {
-      btn.disabled = false;
       btn.className = 'off';
       btn.textContent = 'Bật lồng tiếng video này';
       $('status').textContent = 'Mở một video YouTube hoặc YouTube Shorts để dùng.';
@@ -342,22 +364,24 @@
     }
 
     const modeTag = r.mode === 'shorts' ? '[Shorts] ' : '';
-    btn.disabled = false;
     btn.className = r.active ? '' : 'off';
 
     if (r.active) {
-      btn.textContent = 'Tắt lồng tiếng';
-      const musicNote = r.inMusicWindow ? ' · ♪ Đang qua đoạn nhạc'
+      btn.textContent = r.audioBlocked ? '🔊 Mở khóa âm thanh' : 'Tắt lồng tiếng';
+      const musicNote = r.inMusicWindow ? ' · ♪ Nhạc'
         : (r.musicRangesCount ? ` · lọc ${r.musicRangesCount} đoạn nhạc` : '');
+      const extraNote = r.audioBlocked ? ' · 🔇 Bấm vào video để mở tiếng'
+        : r.videoPaused ? ' · đang tạm dừng'
+        : '';
       $('status').textContent = r.loading
-        ? `${modeTag}Đang lấy phụ đề và dịch…`
-        : `${modeTag}Đang lồng tiếng ${r.count} câu · ${r.voice}${musicNote}`;
+        ? `${modeTag}Đang tải phụ đề & dịch…`
+        : `${modeTag}${r.count} câu · ${r.voice}${musicNote}${extraNote}`;
     } else if (r.isVietnamese) {
-      btn.textContent = 'Bật lồng tiếng thủ công';
-      $('status').textContent = `${modeTag}Video gốc là tiếng Việt (Tự động bỏ qua).`;
+      btn.textContent = 'Bật thủ công';
+      $('status').textContent = `${modeTag}Video gốc tiếng Việt (tự bỏ qua).`;
     } else if (r.isMusicVideo) {
-      btn.textContent = 'Ép lồng tiếng thủ công';
-      $('status').textContent = `${modeTag}♪ Video âm nhạc (${r.musicReason || 'tự nhận diện'}) — Đã tự động bỏ qua.`;
+      btn.textContent = 'Ép lồng tiếng';
+      $('status').textContent = `${modeTag}♪ Video âm nhạc (${r.musicReason || 'tự nhận diện'}).`;
     } else {
       btn.textContent = 'Bật lồng tiếng video này';
       $('status').textContent = `${modeTag}Đang tắt.`;
@@ -369,17 +393,21 @@
   }
 
   query('status');
-  setInterval(() => query('status'), 1000);
+  setInterval(() => query('status'), 1200);
   $('toggle').addEventListener('click', () => query('toggle'));
+  $('retranslateQuick').addEventListener('click', () => {
+    $('status').textContent = 'Đang xóa cache & dịch lại…';
+    sendToTab({ type: 'retranslate' }, () => query('status'), true);
+  });
 
   // ---------- Kịch bản dán thủ công ----------
   const aiSay = (t) => { if ($('aiStatus')) $('aiStatus').textContent = t || ''; };
 
-  function sendToTab(msg, cb) {
+  function sendToTab(msg, cb, silent) {
     findActiveTab((tab) => {
-      if (!tab || !tab.id) { aiSay('Mở một video YouTube để dùng.'); return; }
+      if (!tab || !tab.id) { if (!silent) aiSay('Mở một video YouTube để dùng.'); return; }
       chrome.tabs.sendMessage(tab.id, msg, (r) => {
-        if (chrome.runtime.lastError) { aiSay('Chưa kết nối tới video (F5 lại trang).'); return; }
+        if (chrome.runtime.lastError) { if (!silent) aiSay('Chưa kết nối tới video (F5 lại trang).'); return; }
         cb && cb(r);
       });
     });
@@ -388,7 +416,7 @@
   if ($('getPrompt')) $('getPrompt').addEventListener('click', () => {
     aiSay('Đang lấy sub gốc…');
     sendToTab({ type: 'getPrompt' }, (r) => {
-      if (!r || !r.orig) { aiSay('Video chưa có phụ đề để lấy (bật lồng tiếng 1 lần trước).'); return; }
+      if (!r || !r.orig) { aiSay('Video chưa có phụ đề (bật lồng tiếng 1 lần trước).'); return; }
       const full = r.prompt + '\n\n--- KỊCH BẢN GỐC (' + r.count + ' dòng) ---\n' + r.orig;
       navigator.clipboard.writeText(full).then(() => {
         aiSay('Đã copy prompt + ' + r.count + ' dòng sub gốc.');
@@ -398,11 +426,11 @@
 
   if ($('useAi')) $('useAi').addEventListener('click', () => {
     const raw = $('aiScript') ? $('aiScript').value : '';
-    if (!raw.trim()) { aiSay('Ô dán đang trống — hãy dán bản dịch AI vào.'); return; }
-    aiSay('Đang ép vào đúng nhịp video…');
+    if (!raw.trim()) { aiSay('Ô dán đang trống.'); return; }
+    aiSay('Đang áp dụng…');
     sendToTab({ type: 'setCustom', raw }, (r) => {
       if (r && r.ok) {
-        aiSay('Đang lồng bằng bản dán (' + r.count + ' dòng).');
+        aiSay('Đang dùng bản dán (' + r.count + ' dòng).');
         if ($('aiBadge')) $('aiBadge').style.display = '';
         query('status');
       } else aiSay('Lỗi: ' + ((r && r.error) || 'không rõ'));
@@ -414,7 +442,7 @@
       if (r && r.ok) {
         if ($('aiScript')) $('aiScript').value = '';
         if ($('aiBadge')) $('aiBadge').style.display = 'none';
-        aiSay('Đã xóa bản dán. Bật lại để dùng bản dịch tự động.');
+        aiSay('Đã xóa bản dán.');
         query('status');
       } else aiSay('Lỗi: ' + ((r && r.error) || 'không rõ'));
     });
