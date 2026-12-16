@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaGrab Pro — Gallery Studio</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="gallery.css" />
+</head>
+<body>
+  <div class="studio">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <img src="../icons/icon-32.png" alt="Logo" width="24" height="24" />
+          <span class="brand-name">MediaGrab <span class="badge-pro">PRO</span></span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="source-meta">
+          <div id="page-title" class="page-title">Gallery Ảnh & Video</div>
+          <a id="page-url" class="page-url" href="#" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <input id="search-input" class="search-input" type="search" placeholder="Lọc theo tên, định dạng (mp4, png, svg)..." />
+        <select id="sort-select" class="select-ctrl" aria-label="Sắp xếp">
+          <option value="largest">Lớn nhất trước</option>
+          <option value="order">Thứ tự trang</option>
+          <option value="type">Video → Ảnh → SVG</option>
+        </select>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-copy-links" class="btn btn-secondary">Copy Link</button>
+        <button id="btn-dl-separate" class="btn btn-secondary" disabled>Tải rời</button>
+        <button id="btn-dl-zip" class="btn btn-primary" disabled>Tải ZIP (0)</button>
+      </div>
+    </header>
+
+    <!-- Filter Sub-bar -->
+    <div class="filter-bar">
+      <div class="filter-left">
+        <div class="segmented" id="kind-tabs">
+          <button class="seg-btn active" data-kind="all">Tất cả <span class="cnt" id="cnt-all">0</span></button>
+          <button class="seg-btn" data-kind="image">Ảnh <span class="cnt" id="cnt-image">0</span></button>
+          <button class="seg-btn" data-kind="video">Video <span class="cnt" id="cnt-video">0</span></button>
+          <button class="seg-btn" data-kind="svg">SVG <span class="cnt" id="cnt-svg">0</span></button>
+        </div>
+
+        <button id="chip-hide-small" class="chip active">Ẩn nhỏ (&lt;100px)</button>
+        <button id="chip-hd-only" class="chip">Chỉ HD (&ge;800px)</button>
+        <button id="chip-upgrade-hd" class="chip active">Tự nâng HD</button>
+        <button id="chip-dedupe" class="chip active">Bỏ trùng</button>
+        <button id="chip-subfolder" class="chip active">Gom thư mục theo web</button>
+      </div>
+
+      <div class="filter-right">
+        <span class="mini-label">Đổi định dạng:</span>
+        <div class="segmented segmented-sm" id="format-group">
+          <button class="seg-btn active" data-fmt="original">Gốc</button>
+          <button class="seg-btn" data-fmt="png">PNG</button>
+          <button class="seg-btn" data-fmt="jpg">JPG</button>
+        </div>
+        <button id="btn-toggle-all" class="btn btn-secondary btn-sm">Chọn tất</button>
+      </div>
+    </div>
+
+    <!-- Main Gallery Grid -->
+    <main class="main">
+      <div id="empty-state" class="empty-state hidden">
+        <h2>Không có Ảnh hoặc Video phù hợp</h2>
+        <p>Thử tắt bộ lọc "Chỉ HD" / "Ẩn nhỏ" hoặc bấm icon MediaGrab Pro trên tab web để quét mới.</p>
+      </div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </main>
+
+    <!-- Full Lightbox Modal -->
+    <div id="lightbox" class="lightbox hidden">
+      <div class="lb-backdrop" id="lb-backdrop"></div>
+      <div class="lb-dialog">
+        <div class="lb-head">
+          <div class="lb-head-left">
+            <span id="lb-title" class="lb-title"></span>
+            <span id="lb-meta" class="meta-pill"></span>
+          </div>
+          <div class="lb-head-right">
+            <button id="lb-prev" class="icon-btn" title="Ảnh trước (←)">←</button>
+            <button id="lb-next" class="icon-btn" title="Ảnh sau (→)">→</button>
+            <button id="lb-close" class="icon-btn" title="Đóng (Esc)">✕</button>
+          </div>
+        </div>
+        <div id="lb-stage" class="lb-stage"></div>
+        <div class="lb-foot">
+          <a id="lb-open-orig" class="lb-url-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+          <div class="lb-foot-btns">
+            <button id="lb-copy-url" class="btn btn-secondary btn-sm">Copy URL</button>
+            <button id="lb-copy-img" class="btn btn-secondary btn-sm">Copy ảnh</button>
+            <button id="lb-download" class="btn btn-primary btn-sm">Tải xuống</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="gallery.js"></script>
+</body>
+</html>

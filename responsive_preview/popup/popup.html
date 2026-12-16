@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Responsive Breakpoint &amp; Sync-Scroll Preview</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon-32.png" width="24" height="24" alt="" />
+        <div class="brand-title">
+          <span>Responsive Preview</span>
+          <span class="badge-pro">3x Sync</span>
+        </div>
+      </div>
+    </header>
+
+    <div id="errorBox" class="error-box hidden" role="alert"></div>
+
+    <main class="main">
+      <!-- Primary 1-Click Studio Launcher -->
+      <button id="btnOpenStudio" class="primary-cta" type="button">
+        <span class="primary-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="14" height="10" rx="2" />
+            <line x1="6" y1="17" x2="12" y2="17" />
+            <line x1="9" y1="13" x2="9" y2="17" />
+            <rect x="15" y="9" width="7" height="12" rx="1.5" fill="currentColor" fill-opacity="0.16" />
+          </svg>
+        </span>
+        <span class="cta-info">
+          <span class="cta-title">Mở Studio 3 màn hình</span>
+          <span class="cta-desc">Mobile · Tablet · Desktop đồng bộ cuộn</span>
+        </span>
+        <kbd class="kbd">Alt+Shift+R</kbd>
+      </button>
+
+      <!-- Breakpoint Badge Toggle Card -->
+      <section class="control-card">
+        <div class="badge-row">
+          <div class="badge-info">
+            <div class="card-title-row">
+              <span class="card-title">Nhãn Breakpoint nổi</span>
+              <span id="badgeStatePill" class="state-pill">Tắt</span>
+            </div>
+            <div class="card-sub">Hiện px + Tailwind <code class="inline-code">xs–2xl</code> · <kbd class="kbd-light">Alt+Shift+B</kbd></div>
+          </div>
+          <label class="switch" aria-label="Bật tắt nhãn Breakpoint">
+            <input id="chkBadge" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Quick Studio Presets -->
+      <section class="preset-section">
+        <div class="section-label">Mở nhanh cặp thiết bị</div>
+        <div class="preset-grid">
+          <button class="preset-tile" type="button" data-preset="mobileDesktop">
+            <span class="tile-title">Mobile + Desktop</span>
+            <span class="tile-dim">390 · 1440 px</span>
+          </button>
+          <button class="preset-tile" type="button" data-preset="mobileTablet">
+            <span class="tile-title">Mobile + Tablet</span>
+            <span class="tile-dim">390 · 768 px</span>
+          </button>
+          <button class="preset-tile" type="button" data-preset="trio">
+            <span class="tile-title">Bộ 3 tiêu chuẩn</span>
+            <span class="tile-dim">390 · 768 · 1440</span>
+          </button>
+          <button class="preset-tile" type="button" data-preset="trio2k">
+            <span class="tile-title">Bộ 3 màn hình 2K</span>
+            <span class="tile-dim">390 · 768 · 2560</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

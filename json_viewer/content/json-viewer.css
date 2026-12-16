@@ -1,0 +1,447 @@
+/* ==========================================================================
+   JSON Viewer Pro — Scoped Auto Raw-JSON Formatter (Pure Light Mode)
+   Strictly scoped to html.jv-pro-active & #jv-pro-root so normal HTML pages
+   are 100% untouched.
+   ========================================================================== */
+
+html.jv-pro-active,
+html.jv-pro-active body {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: hsl(214, 33%, 96%) !important;
+  color: hsl(215, 32%, 15%) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+#jv-pro-root {
+  --jv-grey-900: hsl(215, 32%, 15%);
+  --jv-grey-800: hsl(215, 22%, 26%);
+  --jv-grey-700: hsl(214, 16%, 40%);
+  --jv-grey-600: hsl(214, 14%, 52%);
+  --jv-grey-400: hsl(212, 20%, 80%);
+  --jv-grey-300: hsl(213, 24%, 87%);
+  --jv-grey-200: hsl(214, 28%, 92%);
+  --jv-grey-100: hsl(214, 33%, 96%);
+  --jv-surface: #ffffff;
+  --jv-primary-800: hsl(223, 72%, 34%);
+  --jv-primary-700: hsl(222, 76%, 44%);
+  --jv-primary-600: hsl(221, 83%, 53%);
+  --jv-primary-400: hsl(216, 90%, 70%);
+  --jv-primary-200: hsl(216, 94%, 91%);
+  --jv-primary-100: hsl(217, 100%, 96%);
+  --jv-success-900: hsl(158, 76%, 20%);
+  --jv-success-100: hsl(152, 80%, 94%);
+  --jv-danger-700: hsl(0, 74%, 44%);
+  --jv-warn-900: hsl(34, 82%, 24%);
+  --jv-warn-100: hsl(44, 96%, 92%);
+  --jv-shadow-1: 0 1px 3px hsla(215, 30%, 15%, 0.08), 0 1px 2px hsla(215, 30%, 15%, 0.06);
+  --jv-shadow-3: 0 10px 20px hsla(215, 30%, 15%, 0.10), 0 3px 6px hsla(215, 30%, 15%, 0.05);
+  --jv-bevel: inset 0 1px 0 var(--jv-primary-400), 0 1px 3px hsla(221, 70%, 28%, 0.25);
+  --jv-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#jv-pro-root *,
+#jv-pro-root *::before,
+#jv-pro-root *::after {
+  box-sizing: border-box;
+}
+
+#jv-pro-root .jv-hidden {
+  display: none !important;
+}
+
+/* Sticky Top Toolbar */
+#jv-pro-root .jv-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--jv-surface);
+  border-bottom: 1px solid var(--jv-grey-200);
+  box-shadow: var(--jv-shadow-1);
+}
+
+#jv-pro-root .jv-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#jv-pro-root .jv-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+  color: #ffffff;
+  font-family: var(--jv-mono);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+#jv-pro-root .jv-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--jv-grey-900);
+}
+
+#jv-pro-root .jv-stat-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--jv-grey-100);
+  color: var(--jv-grey-700);
+  border: 1px solid var(--jv-grey-200);
+  font-variant-numeric: tabular-nums;
+}
+
+#jv-pro-root .jv-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 180px;
+  max-width: 300px;
+}
+
+#jv-pro-root .jv-search-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 70px 0 12px;
+  border: 1px solid var(--jv-grey-300);
+  border-radius: 8px;
+  background: var(--jv-grey-100);
+  color: var(--jv-grey-900);
+  font-size: 12px;
+  font-family: inherit;
+}
+
+#jv-pro-root .jv-search-input:focus {
+  outline: none;
+  background: var(--jv-surface);
+  border-color: var(--jv-primary-600);
+  box-shadow: 0 0 0 3px hsla(221, 83%, 53%, 0.22);
+}
+
+#jv-pro-root .jv-match-badge {
+  position: absolute;
+  right: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: var(--jv-primary-100);
+  color: var(--jv-primary-800);
+}
+
+#jv-pro-root .jv-segmented {
+  display: inline-flex;
+  background: var(--jv-grey-100);
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+}
+
+#jv-pro-root .jv-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--jv-grey-700);
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+#jv-pro-root .jv-seg-btn:hover {
+  color: var(--jv-grey-900);
+}
+
+#jv-pro-root .jv-seg-btn.active {
+  background: var(--jv-surface);
+  color: var(--jv-grey-900);
+  box-shadow: var(--jv-shadow-1);
+}
+
+#jv-pro-root .jv-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+#jv-pro-root .jv-btn {
+  border: 1px solid var(--jv-grey-300);
+  background: var(--jv-surface);
+  color: var(--jv-grey-800);
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+#jv-pro-root .jv-btn:hover {
+  background: var(--jv-grey-100);
+  color: var(--jv-grey-900);
+}
+
+#jv-pro-root .jv-btn.primary {
+  border-color: var(--jv-primary-600);
+  background: var(--jv-primary-600);
+  color: #ffffff;
+  box-shadow: var(--jv-bevel);
+}
+
+#jv-pro-root .jv-btn.primary:hover {
+  background: var(--jv-primary-700);
+  border-color: var(--jv-primary-700);
+}
+
+/* Main Stage */
+#jv-pro-root .jv-stage {
+  padding: 20px;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+#jv-pro-root .jv-card {
+  background: var(--jv-surface);
+  border: 1px solid hsla(215, 30%, 15%, 0.07);
+  border-radius: 12px;
+  box-shadow: var(--jv-shadow-1);
+}
+
+#jv-pro-root .jv-tree-panel {
+  padding: 16px 20px;
+  font-family: var(--jv-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+
+#jv-pro-root .jv-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  position: relative;
+}
+
+#jv-pro-root .jv-row:hover {
+  background: var(--jv-grey-100);
+}
+
+#jv-pro-root .jv-row-match {
+  background: var(--jv-warn-100);
+}
+
+#jv-pro-root .jv-toggle {
+  border: none;
+  background: transparent;
+  color: var(--jv-grey-600);
+  cursor: pointer;
+  width: 16px;
+  padding: 0;
+  font-size: 12px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+#jv-pro-root .jv-toggle:hover {
+  color: var(--jv-primary-600);
+}
+
+#jv-pro-root .jv-children {
+  margin-left: 18px;
+  padding-left: 10px;
+  border-left: 1px solid var(--jv-grey-200);
+}
+
+#jv-pro-root .jv-branch-foot {
+  padding-left: 22px;
+  color: var(--jv-grey-700);
+}
+
+#jv-pro-root .jv-collapsed > .jv-children,
+#jv-pro-root .jv-collapsed > .jv-branch-foot {
+  display: none;
+}
+
+#jv-pro-root .jv-collapsed-preview {
+  display: none;
+  color: var(--jv-grey-600);
+}
+
+#jv-pro-root .jv-collapsed > .jv-branch-head > .jv-collapsed-preview,
+#jv-pro-root .jv-empty-branch > .jv-branch-head > .jv-collapsed-preview {
+  display: inline;
+}
+
+/* Light Mode Syntax Highlighting (WCAG AA+) */
+#jv-pro-root .jv-key {
+  color: hsl(215, 32%, 15%);
+  font-weight: 600;
+}
+
+#jv-pro-root .jv-punct {
+  color: var(--jv-grey-600);
+}
+
+#jv-pro-root .jv-str {
+  color: hsl(158, 72%, 25%);
+  word-break: break-word;
+}
+
+#jv-pro-root .jv-num {
+  color: hsl(222, 76%, 44%);
+  font-weight: 600;
+}
+
+#jv-pro-root .jv-bool {
+  color: hsl(262, 68%, 42%);
+  font-weight: 600;
+}
+
+#jv-pro-root .jv-null {
+  color: hsl(0, 72%, 44%);
+  font-style: italic;
+}
+
+#jv-pro-root .jv-hit {
+  background: hsl(48, 96%, 76%);
+  color: var(--jv-grey-900);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+#jv-pro-root .jv-count-pill {
+  font-family: var(--jv-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--jv-primary-800);
+  background: var(--jv-primary-100);
+  padding: 0 6px;
+  border-radius: 9999px;
+  margin-left: 4px;
+}
+
+/* Node Hover Pills: Copy Path & Copy Value */
+#jv-pro-root .jv-node-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+#jv-pro-root .jv-row:hover > .jv-node-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#jv-pro-root .jv-pill-btn {
+  border: 1px solid var(--jv-grey-300);
+  background: var(--jv-surface);
+  color: var(--jv-grey-800);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+#jv-pro-root .jv-pill-btn:hover {
+  border-color: var(--jv-primary-600);
+  background: var(--jv-primary-100);
+  color: var(--jv-primary-800);
+}
+
+/* Code Panels (Raw / TS / Zod) */
+#jv-pro-root .jv-code-panel {
+  overflow: hidden;
+}
+
+#jv-pro-root .jv-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--jv-grey-200);
+  background: var(--jv-grey-100);
+}
+
+#jv-pro-root .jv-panel-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--jv-grey-800);
+}
+
+#jv-pro-root .jv-convert-head-left,
+#jv-pro-root .jv-convert-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#jv-pro-root .jv-mini-input {
+  height: 28px;
+  width: 140px;
+  padding: 0 8px;
+  border: 1px solid var(--jv-grey-300);
+  border-radius: 6px;
+  background: var(--jv-surface);
+  color: var(--jv-grey-900);
+  font-family: var(--jv-mono);
+  font-size: 12px;
+}
+
+#jv-pro-root .jv-code-pre {
+  margin: 0;
+  padding: 16px 20px;
+  font-family: var(--jv-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--jv-grey-900);
+  background: var(--jv-surface);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* Toast */
+#jv-pro-root .jv-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: var(--jv-grey-900);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  box-shadow: var(--jv-shadow-3);
+  z-index: 60;
+}

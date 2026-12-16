@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Header, CORS &amp; Local Redirect Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon-32.png" width="24" height="24" alt="" />
+        <div class="brand-title">
+          <span>Header &amp; CORS</span>
+          <span id="activeCountPill" class="pill-count">0 rule</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnExport" class="icon-btn" type="button" title="Xuất cấu hình JSON" aria-label="Xuất JSON">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </button>
+        <button id="btnImport" class="icon-btn" type="button" title="Nhập cấu hình JSON" aria-label="Nhập JSON">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </button>
+        <input id="fileImport" type="file" accept=".json,application/json" class="hidden" />
+        <button id="btnPause" class="pause-pill" type="button" title="Tạm dừng / Bật tất cả luật">
+          <span class="status-dot"></span>
+          <span id="pauseLabel">Đang bật</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <main class="main" id="mainBody">
+      <!-- 1-Click Bypass CORS Card -->
+      <section class="card cors-card" id="corsCard">
+        <div class="cors-top">
+          <div class="cors-info">
+            <div class="card-title-row">
+              <span class="card-title">Bypass CORS</span>
+              <span id="corsStatusPill" class="state-pill">Tắt</span>
+            </div>
+            <p class="card-sub">Mở khóa Access-Control-Allow-* bằng DNR thuần</p>
+          </div>
+          <label class="switch" aria-label="Bật tắt Bypass CORS">
+            <input id="chkCors" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cors-scope-row">
+          <span class="mini-label">Phạm vi</span>
+          <div class="segmented" role="group" aria-label="Phạm vi CORS">
+            <button id="btnScopeGlobal" class="seg-btn active" type="button" data-scope="global">Toàn cục</button>
+            <button id="btnScopeDomain" class="seg-btn" type="button" data-scope="domain">Domain hiện tại</button>
+          </div>
+        </div>
+
+        <div id="corsDomainBanner" class="domain-banner hidden">
+          <span class="domain-label">Chỉ áp dụng:</span>
+          <code id="corsDomainValue" class="domain-code">localhost</code>
+          <button id="btnSyncCurrentDomain" class="link-btn" type="button">Lấy tab này</button>
+        </div>
+      </section>
+
+      <!-- Tabs Navigation -->
+      <nav class="tabs" role="tablist">
+        <button id="tabHeaders" class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="headers">
+          <span>Headers</span>
+          <span id="badgeHeaders" class="tab-count">0</span>
+        </button>
+        <button id="tabRedirects" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="redirects">
+          <span>Redirect</span>
+          <span id="badgeRedirects" class="tab-count">0</span>
+        </button>
+      </nav>
+
+      <!-- Panel: Request Headers -->
+      <section id="panelHeaders" class="panel" role="tabpanel">
+        <div class="preset-bar">
+          <button class="preset-chip" type="button" data-preset="bearer">+ Bearer Token</button>
+          <button class="preset-chip" type="button" data-preset="json">+ JSON Content-Type</button>
+          <button class="preset-chip" type="button" data-preset="nocache">+ No-Cache</button>
+        </div>
+
+        <form id="formAddHeader" class="add-card">
+          <div class="form-row">
+            <input id="inpHeaderName" class="input" type="text" placeholder="Tên header (vd: Authorization)" required />
+            <input id="inpHeaderDomain" class="input input-domain" type="text" placeholder="Domain (tuỳ chọn)" />
+          </div>
+          <div class="form-row">
+            <input id="inpHeaderValue" class="input" type="text" placeholder="Giá trị (vd: Bearer eyJ...)" required />
+            <button class="btn-primary" type="submit">Thêm</button>
+          </div>
+        </form>
+
+        <div id="listHeaders" class="rule-list"></div>
+      </section>
+
+      <!-- Panel: Local Redirects -->
+      <section id="panelRedirects" class="panel hidden" role="tabpanel">
+        <form id="formAddRedirect" class="add-card">
+          <div class="form-col">
+            <input id="inpRedirectFrom" class="input mono" type="text" placeholder="Từ URL (vd: https://staging.app.vn/api/*)" required />
+            <div class="form-row">
+              <input id="inpRedirectTo" class="input mono" type="text" placeholder="Về URL (vd: http://localhost:3000/api/*)" required />
+              <button class="btn-primary" type="submit">Thêm</button>
+            </div>
+          </div>
+        </form>
+
+        <div id="listRedirects" class="rule-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

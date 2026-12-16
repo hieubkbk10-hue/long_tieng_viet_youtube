@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSS X-Ray Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon-32.png" alt="CSS X-Ray Pro" width="24" height="24" />
+        <div class="brand-title">
+          CSS X-Ray
+          <span class="badge-pro">PRO</span>
+        </div>
+      </div>
+      <span id="statusPill" class="status-pill">Sẵn sàng</span>
+    </header>
+
+    <div id="errorBox" class="error-box hidden" role="alert"></div>
+
+    <main class="main">
+      <!-- Primary 1-Click CTA -->
+      <button id="btnToggleXray" class="mode-card primary" type="button">
+        <span class="primary-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="7" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
+          </svg>
+        </span>
+        <span class="mode-info">
+          <span id="xrayBtnTitle" class="mode-name">Bật CSS X-Ray</span>
+          <span id="xrayBtnDesc" class="mode-desc">Soi Box Model, Tailwind & thước đo Figma</span>
+        </span>
+        <span class="kbd">Alt+Shift+I</span>
+      </button>
+
+      <!-- Secondary 1-Click Eyedropper CTA -->
+      <button id="btnEyedropper" class="surface-cta" type="button">
+        <span class="surface-cta-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m2 22 1-1h3l9-9" />
+            <path d="M3 21v-3l9-9" />
+            <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+          </svg>
+        </span>
+        <span class="mode-info">
+          <span class="surface-cta-title">Hút màu Eyedropper</span>
+          <span class="surface-cta-desc">Tự tìm mã màu Tailwind gần nhất</span>
+        </span>
+        <span class="kbd kbd-muted">Alt+Shift+K</span>
+      </button>
+
+      <!-- Active Picked Color Card -->
+      <section id="pickedCard" class="picked-card hidden" aria-live="polite">
+        <div class="picked-head">
+          <span id="pickedSwatch" class="picked-swatch"></span>
+          <div class="picked-meta">
+            <div class="picked-hex-row">
+              <strong id="pickedHex" class="mono-strong">#2563EB</strong>
+              <span id="pickedTwBadge" class="tw-pill">blue-600</span>
+            </div>
+            <div id="pickedSub" class="picked-sub">rgb(37, 99, 235)</div>
+          </div>
+        </div>
+        <div class="copy-pill-row">
+          <button class="copy-pill" type="button" data-copy="hex">#HEX</button>
+          <button class="copy-pill" type="button" data-copy="rgb">RGB</button>
+          <button class="copy-pill" type="button" data-copy="hsl">HSL</button>
+          <button class="copy-pill copy-pill-primary" type="button" data-copy="tailwind">Tailwind</button>
+        </div>
+      </section>
+
+      <!-- Toggle Chips Control Card -->
+      <section class="control-card">
+        <div class="card-section-head">
+          <span class="mini-label">Hiển thị khi soi</span>
+        </div>
+        <div class="chip-stack">
+          <button id="chipBoxModel" class="toggle-chip active" type="button" data-opt="showBoxModel">
+            <span class="dot"></span>
+            <span>Hiện Margin/Padding</span>
+          </button>
+          <button id="chipTailwind" class="toggle-chip active" type="button" data-opt="showTailwind">
+            <span class="dot"></span>
+            <span>Gợi ý Tailwind</span>
+          </button>
+          <button id="chipRuler" class="toggle-chip active" type="button" data-opt="showRuler">
+            <span class="dot"></span>
+            <span>Thước đo khoảng cách</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Recent Picked Colors Swatch Bar -->
+      <section class="control-card">
+        <div class="card-section-head">
+          <span class="mini-label">Màu vừa hút (12 gần nhất)</span>
+          <button id="btnClearHistory" class="text-link hidden" type="button">Xóa</button>
+        </div>
+        <div id="swatchBar" class="swatch-bar"></div>
+        <p id="emptySwatch" class="empty-note">Bấm Hút màu để lưu lịch sử &amp; chép nhanh 1 chạm.</p>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

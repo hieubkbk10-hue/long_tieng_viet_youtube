@@ -1,0 +1,276 @@
+/* ==========================================================================
+   GoFullPage Pro — Options Page (Pure Light Mode · Refactoring UI)
+   Constrained 768px max-width (RUI-036), shadow-separated cards (RUI-122),
+   strict 16-step spacing & 11-step type scale.
+   ========================================================================== */
+
+body {
+  background: var(--grey-100);
+  color: var(--grey-900);
+  font-size: var(--text-sm);
+}
+
+.page {
+  max-width: 768px;
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-6) var(--sp-12);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-6);
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.brand img {
+  border-radius: var(--radius-md);
+  display: block;
+}
+
+.brand h1 {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--grey-900);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.brand p {
+  font-size: var(--text-xs);
+  color: var(--grey-700);
+  margin-top: 2px;
+  max-width: 56ch;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* Flipped-Contrast Success Banner (RUI-075) */
+.status-banner {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-md);
+  background: var(--success-100);
+  border-left: 3px solid var(--success-600);
+  color: var(--success-900);
+  font-weight: 600;
+  font-size: var(--text-xs);
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+/* Raised White Cards on Off-White Canvas — Shadow Depth Replaces Heavy Borders */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  box-shadow: var(--shadow-1);
+}
+
+.card h2 {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--grey-900);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--grey-200);
+}
+
+.switch-row,
+.input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-6);
+}
+
+.switch-row {
+  cursor: pointer;
+}
+
+.switch-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary-600);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.label-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--grey-900);
+}
+
+.label-desc {
+  font-size: var(--text-xs);
+  color: var(--grey-700);
+  margin-top: 2px;
+  max-width: 58ch;
+  line-height: 1.5;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  border: 1px solid var(--grey-300);
+  border-radius: var(--radius-md);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--text-sm);
+  color: var(--grey-900);
+  background: var(--surface);
+  transition: border-color 0.14s ease;
+}
+
+input[type="text"]:hover,
+input[type="number"]:hover,
+select:hover {
+  border-color: var(--grey-400);
+}
+
+input[type="number"] {
+  width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+
+select {
+  min-width: 208px;
+}
+
+.token-hint {
+  font-size: var(--text-xs);
+  color: var(--grey-700);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  background: var(--primary-100);
+  color: var(--primary-800);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.preview-box {
+  padding: var(--sp-3);
+  border-radius: var(--radius-md);
+  background: var(--grey-100);
+  font-size: var(--text-xs);
+  color: var(--grey-700);
+}
+
+.preview-box strong {
+  color: var(--grey-900);
+  font-family: var(--font-mono);
+}
+
+.shortcut-box {
+  background: var(--grey-100);
+  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+}
+
+.shortcut-box ul {
+  list-style: none;
+  margin-top: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.shortcut-box li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--text-xs);
+  color: var(--grey-800);
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--grey-900);
+  font-weight: 600;
+  box-shadow: var(--shadow-1);
+}
+
+/* Action Hierarchy Buttons */
+.btn {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: var(--primary-600);
+  color: #ffffff;
+  box-shadow: var(--bevel-primary);
+}
+
+.btn-primary:hover {
+  background: var(--primary-700);
+}
+
+.btn-ghost {
+  background: var(--surface);
+  border-color: var(--grey-300);
+  color: var(--grey-800);
+  box-shadow: var(--shadow-1);
+}
+
+.btn-ghost:hover {
+  background: var(--grey-100);
+  color: var(--grey-900);
+}
+
+.btn-danger {
+  background: var(--surface);
+  border-color: var(--danger-200);
+  color: var(--danger-700);
+}
+
+.btn-danger:hover {
+  background: var(--danger-100);
+  border-color: var(--danger-600);
+  color: var(--danger-900);
+}

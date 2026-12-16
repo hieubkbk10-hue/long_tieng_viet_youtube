@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoFullPage Pro — Trình chỉnh sửa</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body>
+  <div class="studio">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <img src="../icons/icon-32.png" alt="Logo" width="24" height="24" />
+          <span class="brand-name">GoFullPage <span class="badge-pro">PRO</span></span>
+        </div>
+        <div class="divider-v"></div>
+        <div class="file-meta">
+          <input id="filename-input" class="filename-input" type="text" value="capture" aria-label="Tên file" />
+          <div class="meta-sub">
+            <span id="meta-dims" class="meta-pill">0 × 0 px</span>
+            <a id="meta-url" class="meta-url" href="#" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button id="btn-undo" class="icon-btn" title="Hoàn tác (Ctrl+Z)" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button id="btn-redo" class="icon-btn" title="Làm lại (Ctrl+Y)" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+        <button id="btn-clear-annotations" class="icon-btn" title="Xóa ghi chú">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-copy" class="btn btn-secondary" title="Copy ảnh (Ctrl+C)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Copy</span>
+        </button>
+        <button id="btn-export-modal" class="btn btn-secondary" title="Xuất PDF, nén dung lượng, chia ảnh">
+          <span>PDF / Nén</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button id="btn-download-png" class="btn btn-primary" title="Tải PNG">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Tải PNG</span>
+        </button>
+        <div class="divider-v"></div>
+        <button id="btn-history" class="icon-btn" title="Lịch sử & So sánh ảnh">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" title="Cài đặt">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Tool Rail -->
+      <aside class="tool-rail" aria-label="Công cụ chỉnh sửa">
+        <button class="tool-btn active" data-tool="select" title="Chọn & Di chuyển (V)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+          <span class="tool-key">V</span>
+        </button>
+        <button class="tool-btn" data-tool="crop" title="Cắt ảnh (C)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+          <span class="tool-key">C</span>
+        </button>
+        <div class="tool-sep"></div>
+        <button class="tool-btn" data-tool="arrow" title="Mũi tên (A)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="10 5 19 5 19 14"/></svg>
+          <span class="tool-key">A</span>
+        </button>
+        <button class="tool-btn" data-tool="rect" title="Khung (R)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+          <span class="tool-key">R</span>
+        </button>
+        <button class="tool-btn" data-tool="ellipse" title="Elip (E)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg>
+          <span class="tool-key">E</span>
+        </button>
+        <button class="tool-btn" data-tool="pen" title="Vẽ tay (P)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+          <span class="tool-key">P</span>
+        </button>
+        <button class="tool-btn" data-tool="highlight" title="Highlight (H)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+          <span class="tool-key">H</span>
+        </button>
+        <button class="tool-btn" data-tool="text" title="Chữ (T)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          <span class="tool-key">T</span>
+        </button>
+        <button class="tool-btn" data-tool="step" title="Số thứ tự 1, 2, 3 (N)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10.5 9.5L12 8v8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="tool-key">N</span>
+        </button>
+        <button class="tool-btn" data-tool="blur" title="Che mờ / Blur (B)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span class="tool-key">B</span>
+        </button>
+      </aside>
+
+      <!-- Canvas Stage -->
+      <main id="stage" class="stage">
+        <div id="loading-overlay" class="loading-overlay">
+          <div class="spinner-lg"></div>
+          <div id="loading-text" class="loading-text">Đang ghép khung ảnh...</div>
+        </div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <h2>Chưa có ảnh nào</h2>
+          <p>Mở Lịch sử chụp hoặc bấm icon GoFullPage Pro để bắt đầu.</p>
+          <button id="btn-empty-history" class="btn btn-primary">Mở lịch sử</button>
+        </div>
+
+        <!-- Crop Confirm Bar -->
+        <div id="crop-bar" class="floating-bar hidden">
+          <span class="crop-info" id="crop-dims">Kéo chọn vùng cắt</span>
+          <select id="crop-ratio" class="select-sm" title="Tỷ lệ cắt">
+            <option value="free">Tự do</option>
+            <option value="16:9">16:9</option>
+            <option value="4:3">4:3</option>
+            <option value="1:1">1:1</option>
+          </select>
+          <button id="btn-apply-crop" class="btn btn-primary btn-sm">Cắt</button>
+          <button id="btn-cancel-crop" class="btn btn-ghost btn-sm">Hủy</button>
+        </div>
+
+        <div id="canvas-container" class="canvas-container">
+          <canvas id="preview-canvas"></canvas>
+          <input id="inline-text-input" class="inline-text-input hidden" type="text" placeholder="Nhập chữ + Enter..." />
+        </div>
+
+        <!-- Bottom Zoom Bar -->
+        <div class="zoom-bar">
+          <button id="btn-zoom-out" class="zoom-btn" title="Thu nhỏ">−</button>
+          <span id="zoom-label" class="zoom-label">100%</span>
+          <button id="btn-zoom-in" class="zoom-btn" title="Phóng to">+</button>
+          <div class="divider-v-sm"></div>
+          <button id="btn-zoom-fit-w" class="zoom-btn-text">Ngang</button>
+          <button id="btn-zoom-fit" class="zoom-btn-text">Khung</button>
+          <button id="btn-zoom-100" class="zoom-btn-text">1:1</button>
+        </div>
+      </main>
+
+      <!-- Right Inspector Panel -->
+      <aside class="inspector">
+        <div class="inspector-tabs">
+          <button class="tab-btn active" data-tab="style">Công cụ</button>
+          <button class="tab-btn" data-tab="mockup">Khung & Nền</button>
+        </div>
+
+        <!-- Tab 1: 1-Click Magic + Annotation Style -->
+        <div id="tab-style" class="inspector-body">
+          <!-- Group A: Xử lý ảnh 1-click -->
+          <div class="field">
+            <label class="field-label">Xử lý ảnh 1-click</label>
+            <div class="magic-grid">
+              <button id="btn-auto-trim" class="magic-btn" title="Tự cắt khoảng trắng thừa 4 cạnh">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                <span>Cắt lề</span>
+              </button>
+              <button id="btn-collapse-gaps" class="magic-btn" title="Tự nén các khoảng trắng dọc quá cao (>120px)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 4 12 9 17 4"/><polyline points="7 20 12 15 17 20"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+                <span>Nén trống</span>
+              </button>
+              <button id="btn-scale-half" class="magic-btn" title="Thu gọn 50% (Retina 2x → 1x chuẩn, giảm ~70% dung lượng)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                <span>Thu 50%</span>
+              </button>
+              <button id="btn-above-fold" class="magic-btn" title="Cắt nhanh phần màn hình đầu tiên (Above-the-Fold 16:9)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="3" y1="20" x2="21" y2="20" stroke-dasharray="3 2"/></svg>
+                <span>Đầu trang</span>
+              </button>
+              <button id="btn-auto-pii" class="magic-btn" title="Tự che Email, SĐT, API Key, Mật khẩu">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span id="pii-btn-label">Che PII</span>
+              </button>
+              <button id="btn-spotlight" class="magic-btn" title="Đèn sân khấu: làm tối nền ngoài các khung chữ nhật / elip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+                <span>Spotlight</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Group B: Dev & Kiểm tra 1-click -->
+          <div class="field">
+            <label class="field-label">Dev & Kiểm tra</label>
+            <div class="magic-grid">
+              <button id="btn-dev-footer" class="magic-btn" title="Gắn thanh URL · Viewport · Ngày ở chân ảnh">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="16" x2="21" y2="16"/></svg>
+                <span>Tem Dev</span>
+              </button>
+              <button id="btn-copy-bug-md" class="magic-btn" title="Copy Markdown báo lỗi (URL, Viewport, UA)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span>Copy MD</span>
+              </button>
+              <button id="btn-extract-palette" class="magic-btn" title="Trích 6 mã màu #HEX chủ đạo của trang">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>
+                <span>Bảng màu</span>
+              </button>
+              <button id="btn-squint-gray" class="magic-btn" title="Soi phân cấp thị giác thang xám (Squint-Test)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+                <span>Soi xám</span>
+              </button>
+              <button id="btn-smart-invert" class="magic-btn" title="Giả lập Dark Mode thông minh (giữ màu/hue)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                <span>Đảo sáng</span>
+              </button>
+              <button id="btn-copy-base64" class="magic-btn" title="Nén WebP gọn & Copy thẻ <img src=data:...>">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <span>Base64</span>
+              </button>
+            </div>
+
+            <!-- Extracted Color Palette Strip (appears on 1-click) -->
+            <div id="palette-tray" class="palette-tray hidden">
+              <div id="palette-chips" class="palette-chips"></div>
+              <label class="check-row" style="margin-top:6px">
+                <input type="checkbox" id="opt-stamp-palette" />
+                <span>Gắn dải màu vào chân ảnh</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Màu nét</label>
+            <div class="swatch-grid" id="color-swatches">
+              <button class="swatch active" data-color="#ef4444" style="background:#ef4444" title="Đỏ"></button>
+              <button class="swatch" data-color="#f97316" style="background:#f97316" title="Cam"></button>
+              <button class="swatch" data-color="#eab308" style="background:#eab308" title="Vàng"></button>
+              <button class="swatch" data-color="#22c55e" style="background:#22c55e" title="Xanh lá"></button>
+              <button class="swatch" data-color="#2563eb" style="background:#2563eb" title="Xanh dương"></button>
+              <button class="swatch" data-color="#8b5cf6" style="background:#8b5cf6" title="Tím"></button>
+              <button class="swatch" data-color="#0f172a" style="background:#0f172a" title="Đen"></button>
+              <button class="swatch" data-color="#ffffff" style="background:#ffffff" title="Trắng"></button>
+            </div>
+            <div class="custom-color-row">
+              <span>Màu tùy chọn</span>
+              <input id="custom-color" type="color" value="#ef4444" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label class="field-label" for="stroke-width">Cỡ nét / Chữ</label>
+              <span id="stroke-width-val" class="field-val">4 px</span>
+            </div>
+            <input id="stroke-width" type="range" min="2" max="16" value="4" />
+          </div>
+
+          <div class="field">
+            <label class="check-row">
+              <input type="checkbox" id="opt-shape-fill" />
+              <span>Tô nền mờ trong khung</span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Kiểu che mờ</label>
+            <div class="segmented" id="blur-mode-group">
+              <button class="seg-btn active" data-blur-mode="pixelate">Ô vuông</button>
+              <button class="seg-btn" data-blur-mode="redact">Đen đặc</button>
+            </div>
+          </div>
+
+          <div id="selected-actions" class="selected-box hidden">
+            <div class="selected-title">Đang chọn 1 ghi chú</div>
+            <button id="btn-delete-selected" class="btn btn-danger btn-sm btn-full">Xóa (Delete)</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Beautify / Mockup -->
+        <div id="tab-mockup" class="inspector-body hidden">
+          <div class="field">
+            <label class="field-label">Tỷ lệ Slide / MXH</label>
+            <div class="segmented" id="aspect-mode-group">
+              <button class="seg-btn active" data-aspect="auto">Gốc</button>
+              <button class="seg-btn" data-aspect="16:9">16:9</button>
+              <button class="seg-btn" data-aspect="1:1">1:1</button>
+              <button class="seg-btn" data-aspect="4:5">4:5</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Khung trình duyệt</label>
+            <div class="segmented" id="frame-mode-group">
+              <button class="seg-btn active" data-frame="none">Không</button>
+              <button class="seg-btn" data-frame="mac-light">Sáng</button>
+              <button class="seg-btn" data-frame="mac-dark">Tối</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Nền</label>
+            <div id="bg-presets" class="bg-grid"></div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label class="field-label" for="mockup-padding">Padding</label>
+              <span id="mockup-padding-val" class="field-val">0 px</span>
+            </div>
+            <input id="mockup-padding" type="range" min="0" max="120" step="4" value="0" />
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label class="field-label" for="mockup-radius">Bo góc</label>
+              <span id="mockup-radius-val" class="field-val">0 px</span>
+            </div>
+            <input id="mockup-radius" type="range" min="0" max="32" step="2" value="0" />
+          </div>
+
+          <div class="field">
+            <label class="field-label">Đổ bóng</label>
+            <div class="segmented" id="shadow-mode-group">
+              <button class="seg-btn active" data-shadow="none">Tắt</button>
+              <button class="seg-btn" data-shadow="soft">Nhẹ</button>
+              <button class="seg-btn" data-shadow="deep">Sâu</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="check-row">
+              <input type="checkbox" id="opt-watermark" />
+              <span>Đóng dấu Watermark chéo</span>
+            </label>
+            <input id="watermark-text" class="input-full hidden" type="text" placeholder="CONFIDENTIAL" value="CONFIDENTIAL" />
+          </div>
+
+          <div class="mockup-quick-btns">
+            <button id="btn-mockup-preset" class="btn btn-secondary btn-sm btn-full">Đẹp hóa 1-click</button>
+            <button id="btn-mockup-reset" class="btn btn-ghost btn-sm btn-full">Về ảnh gốc</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- History & Visual Diff Slide-over Drawer -->
+    <div id="history-drawer" class="drawer hidden">
+      <div class="drawer-backdrop" id="history-backdrop"></div>
+      <div class="drawer-panel">
+        <div class="drawer-header">
+          <div>
+            <h3>Lịch sử & So sánh</h3>
+            <p id="history-summary" class="drawer-sub">Lưu cục bộ trong máy</p>
+          </div>
+          <button id="btn-close-history" class="icon-btn" title="Đóng">✕</button>
+        </div>
+        <div class="drawer-search">
+          <input id="history-search" type="search" placeholder="Tìm tiêu đề, domain..." />
+          <button id="btn-clear-history" class="btn btn-danger btn-sm">Xóa hết</button>
+        </div>
+        <div id="diff-picker-bar" class="diff-picker-bar">
+          <span id="diff-picker-hint" class="diff-picker-hint">Chọn 2 ảnh để so sánh Trước/Sau</span>
+          <button id="btn-run-diff" class="btn btn-primary btn-sm" disabled>So sánh</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+    </div>
+
+    <!-- Advanced Export Modal (Smart Compression / Smart PDF / Smart Split) -->
+    <div id="export-modal" class="modal hidden">
+      <div class="modal-backdrop" id="export-backdrop"></div>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Xuất file & Nén thông minh</h3>
+          <button id="btn-close-export" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <!-- 1. Smart Image Compression -->
+          <div class="export-section">
+            <div class="sec-head">
+              <h4>Ảnh & Nén dung lượng</h4>
+              <div class="segmented" id="target-size-group">
+                <button class="seg-btn active" data-target-kb="0">Gốc</button>
+                <button class="seg-btn" data-target-kb="500">&lt;500KB</button>
+                <button class="seg-btn" data-target-kb="1024">&lt;1MB</button>
+                <button class="seg-btn" data-target-kb="5120">&lt;5MB</button>
+              </div>
+            </div>
+            <div class="export-row" id="manual-quality-row">
+              <div class="field-row">
+                <label for="export-quality">Chất lượng JPG / WebP</label>
+                <strong id="export-quality-val" class="field-val">92%</strong>
+              </div>
+              <input id="export-quality" type="range" min="60" max="100" value="92" />
+            </div>
+            <div class="export-btn-row">
+              <button id="btn-exp-png" class="btn btn-secondary">PNG</button>
+              <button id="btn-exp-jpg" class="btn btn-secondary">JPG</button>
+              <button id="btn-exp-webp" class="btn btn-secondary">WebP</button>
+            </div>
+          </div>
+
+          <!-- 2. Smart PDF -->
+          <div class="export-section">
+            <div class="sec-head">
+              <h4>PDF không watermark</h4>
+              <label class="check-row">
+                <input type="checkbox" id="pdf-smart-split" checked />
+                <span>Tránh cắt ngang chữ</span>
+              </label>
+            </div>
+            <div class="pdf-grid">
+              <select id="pdf-size" class="select-full" aria-label="Khổ giấy">
+                <option value="a4">A4 (Cắt trang)</option>
+                <option value="letter">US Letter</option>
+                <option value="single">1 trang liền mạch</option>
+              </select>
+              <select id="pdf-orient" class="select-full" aria-label="Hướng giấy">
+                <option value="portrait">Dọc</option>
+                <option value="landscape">Ngang</option>
+              </select>
+              <div class="inline-num">
+                <span>Lề (mm)</span>
+                <input id="pdf-margin" class="input-sm" type="number" min="0" max="30" value="10" />
+              </div>
+              <label class="check-row">
+                <input type="checkbox" id="pdf-header" checked />
+                <span>In URL & trang</span>
+              </label>
+            </div>
+            <button id="btn-exp-pdf" class="btn btn-primary btn-full" style="margin-top:12px">Xuất PDF</button>
+          </div>
+
+          <!-- 3. Smart Long Image Split -->
+          <div class="export-section">
+            <div class="sec-head">
+              <h4>Chia ảnh dài (Zalo / Slack)</h4>
+              <span id="split-count-info" class="meta-pill">1 phần</span>
+            </div>
+            <div class="split-row">
+              <input id="split-height" class="input-sm" type="number" min="800" max="12000" step="200" value="3500" />
+              <label class="check-row" style="flex:1">
+                <input type="checkbox" id="split-smart-cut" checked />
+                <span>Tự cắt ở khoảng trắng</span>
+              </label>
+              <button id="btn-exp-split" class="btn btn-secondary btn-sm">Tải các phần</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual Diff Studio Modal -->
+    <div id="diff-modal" class="modal hidden">
+      <div class="modal-backdrop" id="diff-backdrop"></div>
+      <div class="modal-card modal-diff">
+        <div class="modal-header">
+          <div class="diff-title-wrap">
+            <h3>So sánh Trước / Sau</h3>
+            <span id="diff-stat-pill" class="meta-pill">0% lệch</span>
+          </div>
+          <div class="diff-head-actions">
+            <div class="segmented" id="diff-mode-group">
+              <button class="seg-btn active" data-diff-mode="slider">Kéo trượt</button>
+              <button class="seg-btn" data-diff-mode="heatmap">Vùng lệch đỏ</button>
+            </div>
+            <button id="btn-download-diff" class="btn btn-secondary btn-sm">Tải Diff PNG</button>
+            <button id="btn-close-diff" class="icon-btn">✕</button>
+          </div>
+        </div>
+        <div class="diff-stage">
+          <div id="diff-slider-wrap" class="diff-slider-wrap">
+            <canvas id="diff-canvas-after" class="diff-layer"></canvas>
+            <div id="diff-before-clip" class="diff-before-clip">
+              <canvas id="diff-canvas-before" class="diff-layer"></canvas>
+            </div>
+            <input id="diff-range" class="diff-range" type="range" min="0" max="100" value="50" aria-label="Thanh trượt so sánh" />
+          </div>
+          <canvas id="diff-canvas-heatmap" class="diff-heatmap hidden"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

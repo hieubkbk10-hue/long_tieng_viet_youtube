@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cookie &amp; Account Switcher Pro</title>
+    <link rel="stylesheet" href="../lib/theme.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- Top Header -->
+      <header class="header">
+        <div class="brand">
+          <img class="brand-icon" src="../icons/icon-32.png" width="24" height="24" alt="" />
+          <div class="brand-title">
+            Cookie Switcher <span class="badge-pro">PRO</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <span id="domainPill" class="domain-pill" title="Tên miền hiện tại">...</span>
+          <button id="btnRefresh" class="icon-btn" type="button" title="Làm mới dữ liệu" aria-label="Làm mới">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Restricted / Error Banner -->
+      <div id="errorBox" class="error-box hidden"></div>
+
+      <!-- Main Workspace -->
+      <main id="mainContent" class="main">
+        <!-- Multi-Account Profile Switcher -->
+        <section class="profile-card" aria-label="Chuyển đổi tài khoản">
+          <div class="profile-head">
+            <div class="profile-title-group">
+              <span class="section-label">Tài khoản đã lưu</span>
+              <span id="profileCountBadge" class="count-pill">0</span>
+            </div>
+            <button id="btnToggleSaveProfile" class="btn-primary-xs" type="button">
+              + Lưu phiên
+            </button>
+          </div>
+
+          <!-- Inline Save Profile Form -->
+          <form id="saveProfileForm" class="save-profile-form hidden">
+            <input
+              id="profileNameInput"
+              class="text-input"
+              type="text"
+              maxlength="32"
+              placeholder="Tên hồ sơ (VD: Admin, User A, Staging)"
+              autocomplete="off"
+              required
+            />
+            <button class="btn-primary-sm" type="submit">Lưu</button>
+            <button id="btnCancelSaveProfile" class="btn-ghost-sm" type="button">Hủy</button>
+          </form>
+
+          <!-- Saved Profiles List -->
+          <div id="profileList" class="profile-list"></div>
+        </section>
+
+        <!-- 3-Tab Unified Storage Inspector -->
+        <section class="inspector-card">
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" type="button" role="tab" data-tab="cookies" aria-selected="true">
+              Cookies <span id="countCookies" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" type="button" role="tab" data-tab="localStorage" aria-selected="false">
+              localStorage <span id="countLocal" class="tab-count">0</span>
+            </button>
+            <button class="tab-btn" type="button" role="tab" data-tab="sessionStorage" aria-selected="false">
+              sessionStorage <span id="countSession" class="tab-count">0</span>
+            </button>
+          </div>
+
+          <!-- Search + Quick Actions Toolbar -->
+          <div class="toolbar">
+            <div class="search-wrap">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                id="searchInput"
+                class="search-input"
+                type="search"
+                placeholder="Lọc theo key hoặc value..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="tool-actions">
+              <button id="btnAddItem" class="tool-btn primary" type="button" title="Thêm mục mới">+ Thêm</button>
+              <button id="btnCopyHeader" class="tool-btn" type="button" title="Sao chép chuỗi Cookie Header cho curl / Postman">Header</button>
+              <button id="btnCopyJson" class="tool-btn" type="button" title="Sao chép toàn bộ tab hiện tại dạng JSON">JSON</button>
+              <button id="btnImportJson" class="tool-btn" type="button" title="Nhập dữ liệu từ JSON">Nhập</button>
+              <button id="btnClearTab" class="tool-btn danger" type="button" title="Xóa toàn bộ mục trong tab này">Xóa hết</button>
+            </div>
+          </div>
+
+          <!-- Inline Confirm Bar for Clear All -->
+          <div id="clearConfirmBar" class="confirm-bar hidden">
+            <span id="clearConfirmText">Xóa toàn bộ dữ liệu trong tab này?</span>
+            <div class="confirm-actions">
+              <button id="btnConfirmClear" class="btn-danger-xs" type="button">Xác nhận xóa</button>
+              <button id="btnCancelClear" class="btn-ghost-xs" type="button">Hủy</button>
+            </div>
+          </div>
+
+          <!-- Storage Items List -->
+          <div id="itemList" class="item-list"></div>
+        </section>
+      </main>
+
+      <!-- Toast Feedback -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- Modal: Add / Edit Cookie or Storage Item -->
+      <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+        <div class="modal-sheet">
+          <div class="modal-head">
+            <h2 id="editModalTitle" class="modal-title">Thêm mục mới</h2>
+            <button id="btnCloseEditModal" class="icon-btn" type="button" aria-label="Đóng">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <form id="editItemForm" class="modal-body">
+            <div class="field">
+              <label class="field-label" for="editKey">Tên (Key / Name)</label>
+              <input id="editKey" class="text-input mono" type="text" required autocomplete="off" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="editValue">Giá trị (Value)</label>
+              <textarea id="editValue" class="text-area mono" rows="4"></textarea>
+            </div>
+
+            <div id="cookieExtraFields" class="cookie-fields">
+              <div class="field-row">
+                <div class="field">
+                  <label class="field-label" for="editPath">Path</label>
+                  <input id="editPath" class="text-input mono" type="text" value="/" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="editSameSite">SameSite</label>
+                  <select id="editSameSite" class="text-input">
+                    <option value="lax">Lax</option>
+                    <option value="strict">Strict</option>
+                    <option value="no_restriction">None (Secure)</option>
+                    <option value="unspecified">Unspecified</option>
+                  </select>
+                </div>
+              </div>
+              <div class="check-row">
+                <label class="check-label"><input id="editSecure" type="checkbox" /> Secure</label>
+                <label class="check-label"><input id="editHttpOnly" type="checkbox" /> HttpOnly</label>
+                <label class="check-label"><input id="editSession" type="checkbox" /> Session</label>
+              </div>
+            </div>
+
+            <div class="modal-foot">
+              <button id="btnCancelEdit" class="btn-ghost-sm" type="button">Hủy</button>
+              <button class="btn-primary-sm" type="submit">Lưu thay đổi</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal: JWT Inspector Popover -->
+      <div id="jwtModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="jwtModalTitle">
+        <div class="modal-sheet jwt-sheet">
+          <div class="modal-head">
+            <div class="jwt-head-left">
+              <h2 id="jwtModalTitle" class="modal-title">Giải mã JWT</h2>
+              <span id="jwtStatusBadge" class="status-pill">Còn hạn</span>
+            </div>
+            <button id="btnCloseJwtModal" class="icon-btn" type="button" aria-label="Đóng">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <div class="modal-body">
+            <div id="jwtMetaRow" class="jwt-meta"></div>
+            <div class="jwt-section">
+              <div class="jwt-section-head">
+                <span class="field-label">Header</span>
+                <span id="jwtAlgBadge" class="meta-pill">HS256</span>
+              </div>
+              <pre id="jwtHeaderPre" class="code-pre"></pre>
+            </div>
+            <div class="jwt-section">
+              <div class="jwt-section-head">
+                <span class="field-label">Payload</span>
+                <button id="btnCopyJwtPayload" class="btn-ghost-xs" type="button">Copy Payload</button>
+              </div>
+              <pre id="jwtPayloadPre" class="code-pre tall"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Import JSON -->
+      <div id="importModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+        <div class="modal-sheet">
+          <div class="modal-head">
+            <h2 id="importModalTitle" class="modal-title">Nhập JSON</h2>
+            <button id="btnCloseImportModal" class="icon-btn" type="button" aria-label="Đóng">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <form id="importJsonForm" class="modal-body">
+            <p id="importHint" class="helper-text">Dán mảng cookie JSON hoặc object {"key": "value"}.</p>
+            <textarea
+              id="importJsonInput"
+              class="text-area mono"
+              rows="6"
+              placeholder='[{"name": "session", "value": "abc123"}]'
+              required
+            ></textarea>
+            <div id="importError" class="inline-error hidden"></div>
+            <div class="modal-foot">
+              <button id="btnCancelImport" class="btn-ghost-sm" type="button">Hủy</button>
+              <button class="btn-primary-sm" type="submit">Nhập dữ liệu</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

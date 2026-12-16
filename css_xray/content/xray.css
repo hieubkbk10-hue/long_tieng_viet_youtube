@@ -1,0 +1,343 @@
+/* ==========================================================================
+   CSS X-Ray Pro — In-Page Pure Light Mode Inspector Overlay
+   CRITICAL: #css-xray-root uses pointer-events: none !important so
+   document.elementFromPoint() always hits real page elements underneath.
+   ========================================================================== */
+
+#css-xray-root,
+#css-xray-root * {
+  box-sizing: border-box !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif !important;
+}
+
+#css-xray-root {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 2147483647 !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+.xray-layer {
+  position: fixed !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Box Model Overlays */
+.xray-box-content {
+  position: fixed !important;
+  background: rgba(37, 99, 235, 0.14) !important;
+  border: 1.5px solid #2563eb !important;
+  border-radius: 2px !important;
+  pointer-events: none !important;
+}
+
+.xray-box-padding {
+  position: fixed !important;
+  background: rgba(16, 185, 129, 0.24) !important;
+  pointer-events: none !important;
+}
+
+.xray-box-margin {
+  position: fixed !important;
+  background: rgba(245, 158, 11, 0.24) !important;
+  pointer-events: none !important;
+}
+
+/* Locked Element Outline (Darker Blue Solid) */
+.xray-locked-outline {
+  position: fixed !important;
+  border: 2px solid #1d4ed8 !important;
+  background: rgba(29, 78, 216, 0.08) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85) !important;
+  pointer-events: none !important;
+}
+
+.xray-locked-tag {
+  position: absolute !important;
+  top: -22px !important;
+  left: -2px !important;
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  padding: 4px 8px !important;
+  border-radius: 6px !important;
+  white-space: nowrap !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18) !important;
+  pointer-events: none !important;
+}
+
+/* Secondary Hover Outline while measuring distance */
+.xray-target-outline {
+  position: fixed !important;
+  border: 1.5px dashed #e11d48 !important;
+  background: rgba(225, 29, 72, 0.06) !important;
+  border-radius: 2px !important;
+  pointer-events: none !important;
+}
+
+/* Figma Distance Ruler SVG + Crisp White Pills */
+.xray-ruler-svg {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+.xray-dist-pill {
+  position: fixed !important;
+  transform: translate(-50%, -50%) !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #e11d48 !important;
+  border-radius: 9999px !important;
+  padding: 2px 7px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  pointer-events: none !important;
+}
+
+/* Pure Light Mode Floating Inspector Card */
+.xray-card {
+  position: fixed !important;
+  width: 320px !important;
+  max-width: calc(100vw - 24px) !important;
+  background: #ffffff !important;
+  color: #1a2433 !important;
+  border: 1px solid #d5dde7 !important;
+  border-radius: 12px !important;
+  padding: 12px !important;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12), 0 4px 8px rgba(15, 23, 42, 0.06) !important;
+  pointer-events: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  text-align: left !important;
+}
+
+.xray-card-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding-bottom: 8px !important;
+  border-bottom: 1px solid #e6ecf2 !important;
+}
+
+.xray-selector {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #1a2433 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.xray-selector-tag {
+  color: #2563eb !important;
+}
+
+.xray-selector-cls {
+  color: #059669 !important;
+  font-weight: 600 !important;
+}
+
+.xray-size-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #1e40af !important;
+  background: #eff6ff !important;
+  border-radius: 9999px !important;
+  padding: 2px 8px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.xray-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+
+.xray-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.xray-key {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #55657a !important;
+  flex-shrink: 0 !important;
+}
+
+.xray-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #1a2433 !important;
+  text-align: right !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.xray-swatch-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.xray-swatch-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.xray-swatch {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(15, 23, 42, 0.2) !important;
+  flex-shrink: 0 !important;
+  display: inline-block !important;
+}
+
+.xray-tw-box {
+  background: #f1f5f9 !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+
+.xray-tw-label {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  color: #1e40af !important;
+}
+
+.xray-tw-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  word-break: break-word !important;
+  line-height: 1.4 !important;
+}
+
+.xray-card-hint {
+  font-size: 11px !important;
+  color: #64748b !important;
+  padding-top: 4px !important;
+  border-top: 1px solid #f1f5f9 !important;
+  display: flex !important;
+  justify-content: space-between !important;
+}
+
+/* 1-Click Copy Floating Action Bar (ONLY interactive node inside overlay) */
+#css-xray-action-bar {
+  position: fixed !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 5px !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16), 0 3px 6px rgba(15, 23, 42, 0.08) !important;
+  pointer-events: auto !important;
+  z-index: 2147483647 !important;
+}
+
+#css-xray-action-bar button {
+  appearance: none !important;
+  border: 1px solid transparent !important;
+  background: #f1f5f9 !important;
+  color: #1a2433 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  padding: 7px 10px !important;
+  border-radius: 7px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease !important;
+}
+
+#css-xray-action-bar button:hover {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border-color: #bfdbfe !important;
+}
+
+#css-xray-action-bar button.xray-btn-primary {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+#css-xray-action-bar button.xray-btn-primary:hover {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+#css-xray-action-bar button.xray-btn-exit {
+  background: #fef2f2 !important;
+  color: #991b1b !important;
+}
+
+#css-xray-action-bar button.xray-btn-exit:hover {
+  background: #fee2e2 !important;
+  color: #7f1d1d !important;
+  border-color: #fecaca !important;
+}
+
+/* Crisp Light Mode Toast */
+.xray-toast {
+  position: fixed !important;
+  bottom: 20px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  border: 1px solid #a7f3d0 !important;
+  border-radius: 9999px !important;
+  padding: 8px 16px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.12) !important;
+  pointer-events: none !important;
+  z-index: 2147483647 !important;
+}

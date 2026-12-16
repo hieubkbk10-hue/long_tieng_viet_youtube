@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Responsive Studio — 3 Màn Hình Đồng Bộ</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="studio.css" />
+</head>
+<body>
+  <div class="studio">
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <div class="studio-brand">
+          <img src="../icons/icon-32.png" width="22" height="22" alt="" />
+          <span class="studio-title">Studio</span>
+        </div>
+
+        <form id="urlForm" class="url-bar">
+          <input id="urlInput" class="url-input" type="text" placeholder="Nhập URL (vd: localhost:3000 hoặc https://example.com)" spellcheck="false" />
+          <button class="btn-go" type="submit">Mở</button>
+        </form>
+      </div>
+
+      <div class="toolbar-controls">
+        <!-- Device Toggles -->
+        <div class="control-group" role="group" aria-label="Bật tắt thiết bị">
+          <button class="chip-btn active" type="button" data-device-toggle="mobile">Mobile</button>
+          <button class="chip-btn active" type="button" data-device-toggle="tablet">Tablet</button>
+          <button class="chip-btn active" type="button" data-device-toggle="desktop">Desktop</button>
+        </div>
+
+        <!-- Rotate & Sync Toggles -->
+        <div class="control-group" role="group" aria-label="Chế độ xem và đồng bộ">
+          <button id="btnRotate" class="chip-btn" type="button" title="Xoay ngang / dọc các thiết bị">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+            <span>Xoay</span>
+          </button>
+
+          <button id="btnSyncScroll" class="chip-btn active" type="button" title="Đồng bộ cuộn thời gian thực giữa các màn hình">
+            <span class="dot"></span>
+            <span>Đồng bộ cuộn</span>
+          </button>
+
+          <button id="btnSyncClick" class="chip-btn" type="button" title="Đồng bộ thao tác click giữa các màn hình">
+            <span class="dot"></span>
+            <span>Sync Click</span>
+          </button>
+        </div>
+
+        <!-- Zoom Segmented Control -->
+        <div class="segmented" role="group" aria-label="Tỷ lệ thu phóng">
+          <button class="seg-btn active" type="button" data-zoom="auto">Auto Fit</button>
+          <button class="seg-btn" type="button" data-zoom="0.5">50%</button>
+          <button class="seg-btn" type="button" data-zoom="0.75">75%</button>
+          <button class="seg-btn" type="button" data-zoom="1">100%</button>
+        </div>
+
+        <!-- Size Presets -->
+        <select id="presetSelect" class="preset-select" aria-label="Preset kích thước">
+          <option value="trio">iPhone 15 · iPad · Laptop</option>
+          <option value="trio2k">iPhone 15 · iPad · 2K</option>
+          <option value="mobileDesktop">Mobile + Desktop</option>
+          <option value="mobileTablet">Mobile + Tablet</option>
+        </select>
+
+        <!-- Reload All -->
+        <button id="btnReloadAll" class="btn-reload" type="button" title="Tải lại tất cả màn hình">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10" />
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+          </svg>
+          <span>Reload tất cả</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner hidden" role="status"></div>
+
+    <main id="stage" class="stage">
+      <!-- Mobile Frame -->
+      <section class="device-card" data-device="mobile">
+        <header class="device-header">
+          <div class="device-meta">
+            <span class="device-name">Mobile</span>
+            <span class="device-model" data-model="mobile">iPhone 15</span>
+          </div>
+          <div class="device-metrics">
+            <span class="dim-text" data-dim="mobile">390 × 844</span>
+            <span class="bp-pill" data-bp="mobile">xs</span>
+            <span class="scale-text" data-scale="mobile">100%</span>
+            <button class="mini-icon-btn" type="button" data-reload-device="mobile" title="Tải lại Mobile" aria-label="Tải lại Mobile">↻</button>
+          </div>
+        </header>
+        <div class="device-bezel">
+          <div class="viewport-box" data-box="mobile">
+            <iframe class="device-iframe" id="frame-mobile" name="rp-frame-mobile" title="Mobile Preview"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tablet Frame -->
+      <section class="device-card" data-device="tablet">
+        <header class="device-header">
+          <div class="device-meta">
+            <span class="device-name">Tablet</span>
+            <span class="device-model" data-model="tablet">iPad</span>
+          </div>
+          <div class="device-metrics">
+            <span class="dim-text" data-dim="tablet">768 × 1024</span>
+            <span class="bp-pill" data-bp="tablet">md</span>
+            <span class="scale-text" data-scale="tablet">100%</span>
+            <button class="mini-icon-btn" type="button" data-reload-device="tablet" title="Tải lại Tablet" aria-label="Tải lại Tablet">↻</button>
+          </div>
+        </header>
+        <div class="device-bezel">
+          <div class="viewport-box" data-box="tablet">
+            <iframe class="device-iframe" id="frame-tablet" name="rp-frame-tablet" title="Tablet Preview"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <!-- Desktop Frame -->
+      <section class="device-card" data-device="desktop">
+        <header class="device-header">
+          <div class="device-meta">
+            <span class="device-name">Desktop</span>
+            <span class="device-model" data-model="desktop">Laptop</span>
+          </div>
+          <div class="device-metrics">
+            <span class="dim-text" data-dim="desktop">1440 × 900</span>
+            <span class="bp-pill" data-bp="desktop">xl</span>
+            <span class="scale-text" data-scale="desktop">100%</span>
+            <button class="mini-icon-btn" type="button" data-reload-device="desktop" title="Tải lại Desktop" aria-label="Tải lại Desktop">↻</button>
+          </div>
+        </header>
+        <div class="device-bezel">
+          <div class="viewport-box" data-box="desktop">
+            <iframe class="device-iframe" id="frame-desktop" name="rp-frame-desktop" title="Desktop Preview"></iframe>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="studio.js"></script>
+</body>
+</html>

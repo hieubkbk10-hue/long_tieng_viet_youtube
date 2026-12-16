@@ -1,0 +1,273 @@
+/* ==========================================================================
+   TransPro — Strictly Scoped Content UI (Pure Light Mode · Refactoring UI)
+   Zero host-page CSS leakage; #tp-overlay-root enforces pointer-events: none.
+   ========================================================================== */
+
+#tp-overlay-root {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483646 !important;
+  pointer-events: none !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif !important;
+  line-height: 1.5 !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+#tp-overlay-root *,
+#tp-overlay-root *::before,
+#tp-overlay-root *::after {
+  box-sizing: border-box !important;
+}
+
+/* Selection Translation Popover */
+#tp-popover {
+  position: fixed !important;
+  pointer-events: auto !important;
+  width: 348px !important;
+  max-width: calc(100vw - 24px) !important;
+  background: #ffffff !important;
+  color: hsl(215, 32%, 15%) !important;
+  border: 1px solid hsla(215, 30%, 15%, 0.12) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 28px hsla(215, 30%, 15%, 0.16), 0 3px 8px hsla(215, 30%, 15%, 0.08) !important;
+  overflow: hidden !important;
+  font-size: 13.5px !important;
+  animation: tp-pop-in 0.12s ease-out !important;
+}
+
+@keyframes tp-pop-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#tp-popover.tp-hidden {
+  display: none !important;
+}
+
+#tp-popover .tp-pop-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  padding: 7px 10px !important;
+  background: hsl(214, 33%, 96%) !important;
+  border-bottom: 1px solid hsl(214, 28%, 92%) !important;
+}
+
+#tp-popover .tp-pop-lang {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: hsl(223, 72%, 34%) !important;
+  background: hsl(217, 100%, 96%) !important;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  text-transform: uppercase !important;
+}
+
+#tp-popover .tp-pop-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+#tp-popover .tp-icon-btn {
+  border: 1px solid hsl(213, 24%, 87%) !important;
+  background: #ffffff !important;
+  color: hsl(215, 22%, 26%) !important;
+  border-radius: 6px !important;
+  padding: 2px 7px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  line-height: 1.5 !important;
+}
+
+#tp-popover .tp-icon-btn:hover {
+  border-color: hsl(215, 92%, 82%) !important;
+  background: hsl(217, 100%, 96%) !important;
+  color: hsl(222, 76%, 44%) !important;
+}
+
+#tp-popover .tp-icon-btn.is-saved {
+  border-color: hsl(44, 90%, 72%) !important;
+  background: hsl(44, 96%, 92%) !important;
+  color: hsl(34, 82%, 24%) !important;
+}
+
+#tp-popover .tp-pop-body {
+  padding: 10px 12px 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+  max-height: 280px !important;
+  overflow-y: auto !important;
+}
+
+#tp-popover .tp-main-trans {
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  color: hsl(215, 32%, 15%) !important;
+  word-break: break-word !important;
+  white-space: pre-wrap !important;
+}
+
+#tp-popover .tp-phonetic {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 11.5px !important;
+  color: hsl(214, 16%, 40%) !important;
+}
+
+#tp-popover .tp-dict-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid hsl(214, 28%, 92%) !important;
+}
+
+#tp-popover .tp-dict-row {
+  font-size: 12px !important;
+  color: hsl(215, 22%, 26%) !important;
+}
+
+#tp-popover .tp-dict-pos {
+  display: inline-block !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  color: hsl(223, 72%, 34%) !important;
+  background: hsl(217, 100%, 96%) !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+  margin-right: 6px !important;
+  text-transform: uppercase !important;
+}
+
+/* Inline Bilingual Translation Block */
+.tp-bilingual-node {
+  display: block !important;
+  margin-top: 6px !important;
+  padding: 5px 11px !important;
+  border-left: 3px solid hsl(221, 83%, 53%) !important;
+  background: hsla(217, 100%, 96%, 0.78) !important;
+  color: hsl(215, 32%, 15%) !important;
+  border-radius: 0 6px 6px 0 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif !important;
+  font-size: var(--tp-bilingual-fs, 0.94em) !important;
+  font-weight: var(--tp-bilingual-fw, 400) !important;
+  line-height: 1.55 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  font-style: normal !important;
+}
+
+.tp-bilingual-node.tp-on-dark {
+  background: hsla(217, 70%, 24%, 0.45) !important;
+  border-left-color: hsl(213, 94%, 68%) !important;
+  color: hsl(210, 40%, 96%) !important;
+}
+
+.tp-bilingual-node.tp-loading {
+  color: hsl(214, 14%, 52%) !important;
+  font-style: italic !important;
+}
+
+/* Instant 0ms Mode Switching via <html> class */
+html.tp-mode-original .tp-bilingual-node {
+  display: none !important;
+}
+
+html.tp-mode-replace [data-tp-translated="1"] {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: transparent !important;
+}
+
+html.tp-mode-replace [data-tp-translated="1"] > *:not(.tp-bilingual-node) {
+  display: none !important;
+}
+
+html.tp-mode-replace .tp-bilingual-node {
+  display: block !important;
+  margin-top: 0 !important;
+  padding: 0 !important;
+  border-left: none !important;
+  background: transparent !important;
+  font-size: var(--tp-fs, 16px) !important;
+  font-weight: var(--tp-fw, 400) !important;
+  line-height: var(--tp-lh, 1.55) !important;
+  letter-spacing: var(--tp-ls, normal) !important;
+  color: var(--tp-color, hsl(215, 32%, 15%)) !important;
+}
+
+/* Toast Notification */
+#tp-toast {
+  position: fixed !important;
+  right: 20px !important;
+  bottom: 20px !important;
+  pointer-events: none !important;
+  background: hsl(215, 32%, 15%) !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  padding: 8px 14px !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 10px 20px hsla(215, 30%, 15%, 0.18) !important;
+  transition: opacity 0.16s ease !important;
+  opacity: 0 !important;
+}
+
+#tp-toast.tp-show {
+  opacity: 1 !important;
+}
+
+/* YouTube Bilingual Subtitle Overlay */
+#tp-yt-sub-overlay {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: 66px !important;
+  transform: translateX(-50%) !important;
+  z-index: 62 !important;
+  max-width: 82% !important;
+  padding: 6px 14px !important;
+  border-radius: 8px !important;
+  background: rgba(15, 23, 42, 0.84) !important;
+  backdrop-filter: blur(6px) !important;
+  color: #ffffff !important;
+  text-align: center !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  pointer-events: auto !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+
+#tp-yt-sub-overlay.tp-hidden {
+  display: none !important;
+}
+
+#tp-yt-sub-overlay .tp-yt-en {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  color: #e2e8f0 !important;
+  line-height: 1.35 !important;
+  margin-bottom: 3px !important;
+}
+
+#tp-yt-sub-overlay .tp-yt-word {
+  cursor: pointer !important;
+  border-radius: 3px !important;
+  padding: 0 2px !important;
+}
+
+#tp-yt-sub-overlay .tp-yt-word:hover {
+  background: rgba(59, 130, 246, 0.55) !important;
+  color: #ffffff !important;
+}
+
+#tp-yt-sub-overlay .tp-yt-vi {
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  color: #fef08a !important;
+  line-height: 1.35 !important;
+}

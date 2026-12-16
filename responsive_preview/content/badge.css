@@ -1,0 +1,91 @@
+/* Scoped Pure Light Mode Floating Breakpoint Badge */
+#rp-breakpoint-badge-root {
+  position: fixed;
+  z-index: 2147483647;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: hsl(215, 32%, 15%);
+  border: 1px solid hsl(213, 24%, 87%);
+  box-shadow: 0 10px 20px hsla(215, 30%, 15%, 0.12), 0 3px 6px hsla(215, 30%, 15%, 0.06);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-size: 12px;
+  line-height: 1;
+  user-select: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+#rp-breakpoint-badge-root:hover {
+  box-shadow: 0 15px 25px hsla(215, 30%, 15%, 0.15), 0 5px 10px hsla(215, 30%, 15%, 0.05);
+  transform: translateY(-1px);
+}
+
+#rp-breakpoint-badge-root.rp-pos-br { right: 16px; bottom: 16px; left: auto; top: auto; }
+#rp-breakpoint-badge-root.rp-pos-bl { left: 16px; bottom: 16px; right: auto; top: auto; }
+#rp-breakpoint-badge-root.rp-pos-tl { left: 16px; top: 16px; right: auto; bottom: auto; }
+#rp-breakpoint-badge-root.rp-pos-tr { right: 16px; top: 16px; left: auto; bottom: auto; }
+
+#rp-breakpoint-badge-root .rp-bp-dim {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  font-size: 12px;
+  color: hsl(215, 32%, 15%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#rp-breakpoint-badge-root .rp-bp-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: hsl(217, 100%, 96%);
+  color: hsl(223, 72%, 34%);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+#rp-breakpoint-badge-root .rp-bp-pill[data-bp="xs"] {
+  background: hsl(44, 96%, 92%);
+  color: hsl(34, 82%, 24%);
+}
+
+#rp-breakpoint-badge-root .rp-bp-pill[data-bp="sm"],
+#rp-breakpoint-badge-root .rp-bp-pill[data-bp="md"] {
+  background: hsl(217, 100%, 96%);
+  color: hsl(223, 72%, 34%);
+}
+
+#rp-breakpoint-badge-root .rp-bp-pill[data-bp="lg"],
+#rp-breakpoint-badge-root .rp-bp-pill[data-bp="xl"],
+#rp-breakpoint-badge-root .rp-bp-pill[data-bp="2xl"] {
+  background: hsl(152, 80%, 94%);
+  color: hsl(158, 76%, 20%);
+}
+
+#rp-breakpoint-badge-root .rp-bp-close {
+  all: unset;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(214, 16%, 40%);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+#rp-breakpoint-badge-root .rp-bp-close:hover {
+  background: hsl(214, 28%, 92%);
+  color: hsl(215, 32%, 15%);
+}

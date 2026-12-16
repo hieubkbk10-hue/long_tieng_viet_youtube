@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Form Filler Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon-32.png" alt="Quick Form Filler Pro" width="24" height="24" />
+        <div class="brand-title">
+          Quick Form Filler
+          <span class="badge-pro">PRO</span>
+        </div>
+      </div>
+      <div class="segmented" role="group" aria-label="Chọn khu vực dữ liệu">
+        <button id="btnLocaleVi" class="seg-btn active" type="button" data-locale="vi">Việt Nam</button>
+        <button id="btnLocaleEn" class="seg-btn" type="button" data-locale="en">Global EN</button>
+      </div>
+    </header>
+
+    <div id="errorBox" class="error-box hidden" role="alert"></div>
+
+    <main class="main">
+      <!-- Primary 1-Click CTA -->
+      <button id="btnFillForm" class="mode-card primary" type="button">
+        <span class="primary-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+        </span>
+        <span class="mode-info">
+          <span class="mode-name">Điền toàn bộ Form</span>
+          <span id="fieldStatusDesc" class="mode-desc">Tương thích React · Vue · Next.js</span>
+        </span>
+        <span class="kbd">Alt+Shift+F</span>
+      </button>
+
+      <!-- 3 Dev Form Helper Tiles -->
+      <div class="helper-grid">
+        <button id="btnFillSubmit" class="mode-tile" type="button" title="Điền đủ trường kể cả tùy chọn và gửi thử">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+          </svg>
+          <span class="tile-title">Điền + Gửi thử</span>
+        </button>
+
+        <button id="btnClearForm" class="mode-tile" type="button" title="Xóa trắng toàn bộ form trên trang">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18" />
+            <path d="M8 6V4h8v2" />
+            <path d="M19 6l-1 14H6L5 6" />
+          </svg>
+          <span class="tile-title">Xóa trắng</span>
+        </button>
+
+        <button id="btnTogglePasswords" class="mode-tile" type="button" title="Chuyển đổi ẩn / hiện mật khẩu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span id="lblTogglePass" class="tile-title">Hiện mật khẩu</span>
+        </button>
+      </div>
+
+      <!-- Domain Form Snapshots Card -->
+      <section class="control-card">
+        <div class="card-head">
+          <span class="mini-label">Mẫu Form đã lưu</span>
+          <span id="domainPill" class="domain-pill">trang hiện tại</span>
+        </div>
+
+        <form id="saveSnapshotForm" class="snapshot-form">
+          <input
+            id="snapshotNameInput"
+            class="snapshot-input"
+            type="text"
+            maxlength="40"
+            placeholder="Tên mẫu (vd: Checkout VIP, Lead B2B)..."
+          />
+          <button id="btnSaveSnapshot" class="btn-secondary" type="submit">Lưu mẫu</button>
+        </form>
+
+        <div id="snapshotList" class="snapshot-list"></div>
+        <p id="emptySnapshots" class="empty-note">Chưa có mẫu nào cho trang này. Điền thử rồi bấm Lưu mẫu.</p>
+      </section>
+
+      <p class="footer-tip">Mẹo: Chuột phải vào ô nhập liệu để <strong>Điền nhanh 1 trường</strong>.</p>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

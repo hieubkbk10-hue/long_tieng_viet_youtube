@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cài đặt — GoFullPage Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon-48.png" alt="Logo" width="36" height="36" />
+        <div>
+          <h1>Cài đặt GoFullPage Pro</h1>
+          <p>Tự động lưu khi thay đổi • 100% cục bộ, không gửi dữ liệu ra ngoài.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-reset" class="btn btn-ghost">Mặc định</button>
+      </div>
+    </header>
+
+    <div id="status-banner" class="status-banner hidden"></div>
+
+    <main class="grid">
+      <!-- 1. Chụp & Thuật toán thông minh -->
+      <section class="card">
+        <h2>Chụp & Thuật toán</h2>
+
+        <label class="switch-row">
+          <div>
+            <div class="label-title">1-Click chụp toàn trang</div>
+            <div class="label-desc">Bấm icon Chrome là chụp ngay, bỏ qua menu chọn.</div>
+          </div>
+          <input type="checkbox" id="oneClickFullPage" />
+        </label>
+
+        <label class="switch-row">
+          <div>
+            <div class="label-title">Ẩn Sticky / Fixed lặp</div>
+            <div class="label-desc">Giữ thanh menu ở đầu trang, ẩn ở các khung cuộn sau.</div>
+          </div>
+          <input type="checkbox" id="hideStickyElements" />
+        </label>
+
+        <label class="switch-row">
+          <div>
+            <div class="label-title">Khớp mí ghép tự động (Pixel Overlap)</div>
+            <div class="label-desc">Căn chỉnh lệch pixel ở trang có banner biến đổi khi cuộn.</div>
+          </div>
+          <input type="checkbox" id="smartSeamAlign" />
+        </label>
+
+        <label class="switch-row">
+          <div>
+            <div class="label-title">Chờ ảnh lazy-load</div>
+            <div class="label-desc">Đợi ảnh hiện đủ trước khi chụp từng khung.</div>
+          </div>
+          <input type="checkbox" id="waitLazyImages" />
+        </label>
+
+        <label class="switch-row">
+          <div>
+            <div class="label-title">Tự nhận khung cuộn SPA</div>
+            <div class="label-desc">Tự cuộn panel nội bộ cho Notion, Dashboard, Admin App.</div>
+          </div>
+          <input type="checkbox" id="autoDetectScrollContainer" />
+        </label>
+
+        <label class="switch-row">
+          <div>
+            <div class="label-title">Tự động che PII khi mở Editor</div>
+            <div class="label-desc">Che mờ sẵn Email, SĐT, API Key, Mật khẩu (vẫn gỡ được).</div>
+          </div>
+          <input type="checkbox" id="autoRedactPii" />
+        </label>
+
+        <div class="input-row">
+          <div class="label-title">Độ trễ ổn định mỗi khung (ms)</div>
+          <input type="number" id="scrollDelayMs" min="50" max="2000" step="50" />
+        </div>
+      </section>
+
+      <!-- 2. Tên file & Tự động -->
+      <section class="card">
+        <h2>Xuất file & Tự động</h2>
+
+        <div class="field">
+          <label class="label-title" for="filenameTemplate">Mẫu tên file</label>
+          <input type="text" id="filenameTemplate" placeholder="{domain}_{date}_{time}_{mode}" />
+          <div class="token-hint">
+            <code>{domain}</code> <code>{title}</code> <code>{date}</code> <code>{time}</code> <code>{mode}</code>
+          </div>
+          <div class="preview-box">
+            Xem trước: <strong id="filename-preview"></strong>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <div class="label-title">Định dạng tải nhanh</div>
+          <select id="defaultFormat">
+            <option value="png">PNG</option>
+            <option value="jpg">JPG</option>
+            <option value="webp">WebP</option>
+          </select>
+        </div>
+
+        <label class="switch-row">
+          <div class="label-title">Tự Copy Clipboard sau khi chụp</div>
+          <input type="checkbox" id="autoCopyAfterCapture" />
+        </label>
+
+        <label class="switch-row">
+          <div class="label-title">Tự tải file sau khi chụp</div>
+          <input type="checkbox" id="autoDownloadAfterCapture" />
+        </label>
+
+        <label class="switch-row">
+          <div>
+            <div class="label-title">Tự cắt ở khoảng trắng (PDF & Chia ảnh)</div>
+            <div class="label-desc">Quét tìm dòng trống để không cắt ngang chữ.</div>
+          </div>
+          <input type="checkbox" id="smartContentSplit" />
+        </label>
+
+        <div class="input-row">
+          <div class="label-title">Khổ giấy PDF mặc định</div>
+          <select id="pdfPageSize">
+            <option value="a4">A4 (Cắt trang)</option>
+            <option value="letter">US Letter</option>
+            <option value="single">1 trang liền</option>
+          </select>
+        </div>
+
+        <div class="input-row">
+          <div class="label-title">Chiều cao mỗi đoạn chia ảnh (px)</div>
+          <input type="number" id="splitChunkHeight" min="800" max="12000" step="200" />
+        </div>
+      </section>
+
+      <!-- 3. Lịch sử & Phím tắt -->
+      <section class="card">
+        <h2>Lịch sử & Phím tắt</h2>
+
+        <div class="input-row">
+          <div class="label-title">Số ảnh giữ tối đa (IndexedDB)</div>
+          <input type="number" id="maxHistoryItems" min="5" max="200" />
+        </div>
+
+        <div class="input-row">
+          <div class="label-title">Bộ nhớ lịch sử cục bộ</div>
+          <button id="btn-purge-history" class="btn btn-danger">Xóa lịch sử</button>
+        </div>
+
+        <div class="shortcut-box">
+          <div class="label-title">Phím tắt (đổi tại <code>chrome://extensions/shortcuts</code>)</div>
+          <ul>
+            <li><span>Toàn trang</span><kbd>Alt + Shift + P</kbd></li>
+            <li><span>Màn hình</span><kbd>Alt + Shift + V</kbd></li>
+            <li><span>Chọn vùng</span><kbd>Alt + Shift + S</kbd></li>
+            <li><span>Phần tử DOM</span><kbd>Alt + Shift + E</kbd></li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

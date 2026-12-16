@@ -1,0 +1,123 @@
+/* ==========================================================================
+   Header, CORS & Local Redirect Pro — Refactoring UI Light Mode Design System
+   Strict HSL 9-shade ramps (Cool Grey + Primary Blue), 16-step spacing,
+   11-step type scale (no em), 5-level two-part overhead shadows, uniform radii.
+   ========================================================================== */
+
+:root {
+  /* Cool Slate Greys (No true black #000000 — RUI-069 / RUI-073) */
+  --grey-900: hsl(215, 32%, 15%); /* Headings, primary text (#1a2433) */
+  --grey-800: hsl(215, 22%, 26%); /* Secondary labels (#344152) */
+  --grey-700: hsl(214, 16%, 40%); /* Muted metadata — AA >= 4.5:1 on white */
+  --grey-600: hsl(214, 14%, 52%); /* Icons, subtle placeholders */
+  --grey-500: hsl(213, 18%, 68%); /* Disabled states */
+  --grey-400: hsl(212, 20%, 80%); /* Strong input borders */
+  --grey-300: hsl(213, 24%, 87%); /* Subtle dividers / borders */
+  --grey-200: hsl(214, 28%, 92%); /* Recessed stage / nested fills */
+  --grey-100: hsl(214, 33%, 96%); /* Page canvas off-white */
+  --surface: #ffffff;             /* Elevated cards & panels */
+
+  /* Primary Blue Ramp (Hue 221°, U-curve saturation — RUI-068 / RUI-071) */
+  --primary-900: hsl(224, 68%, 24%);
+  --primary-800: hsl(223, 72%, 34%);
+  --primary-700: hsl(222, 76%, 44%);
+  --primary-600: hsl(221, 83%, 53%); /* Base solid primary button (#2563eb) */
+  --primary-500: hsl(219, 86%, 60%);
+  --primary-400: hsl(216, 90%, 70%); /* Top bevel highlight on primary button */
+  --primary-300: hsl(215, 92%, 82%);
+  --primary-200: hsl(216, 94%, 91%);
+  --primary-100: hsl(217, 100%, 96%); /* Tinted pill & active tool bg */
+  --primary-on-solid-muted: hsl(208, 96%, 89%); /* Hue-rotated toward cyan, no hsla white (RUI-020) */
+
+  /* Semantic Flipped-Contrast Ramps (900 on 100 >= 9:1 AAA — RUI-075) */
+  --success-900: hsl(158, 76%, 20%);
+  --success-600: hsl(156, 72%, 36%);
+  --success-100: hsl(152, 80%, 94%);
+
+  --danger-900: hsl(0, 74%, 30%);
+  --danger-700: hsl(0, 74%, 44%);
+  --danger-600: hsl(0, 76%, 52%);
+  --danger-200: hsl(0, 86%, 90%);
+  --danger-100: hsl(0, 90%, 96%);
+
+  --warn-900: hsl(34, 82%, 24%);
+  --warn-100: hsl(44, 96%, 92%);
+
+  /* 16-Step Spacing Scale (RUI-035) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+
+  /* 11-Step Type Scale (px only, never em — RUI-046 / RUI-048) */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+
+  /* Uniform Rounded Personality (RUI-009) */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  /* 5-Level Two-Part Overhead Shadows (RUI-084 / RUI-087) */
+  --shadow-1: 0 1px 3px hsla(215, 30%, 15%, 0.08), 0 1px 2px hsla(215, 30%, 15%, 0.06);
+  --shadow-2: 0 3px 6px hsla(215, 30%, 15%, 0.09), 0 2px 4px hsla(215, 30%, 15%, 0.05);
+  --shadow-3: 0 10px 20px hsla(215, 30%, 15%, 0.10), 0 3px 6px hsla(215, 30%, 15%, 0.05);
+  --shadow-4: 0 15px 25px hsla(215, 30%, 15%, 0.12), 0 5px 10px hsla(215, 30%, 15%, 0.04);
+  --shadow-5: 0 20px 40px hsla(215, 30%, 15%, 0.16);
+
+  /* Raised Primary Button Bevel (Overhead light — RUI-083) */
+  --bevel-primary: inset 0 1px 0 var(--primary-400), 0 1px 3px hsla(221, 70%, 28%, 0.25);
+
+  /* Focus Ring (WCAG 2.2 AA) */
+  --focus-ring: 0 0 0 3px hsla(221, 83%, 53%, 0.28);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--grey-900);
+  background: var(--grey-100);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

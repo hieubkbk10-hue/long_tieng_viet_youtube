@@ -1,0 +1,62 @@
+{
+  "manifest_version": 3,
+  "name": "GoFullPage Pro — Chụp Toàn Trang & Chỉnh Sửa",
+  "short_name": "GoFullPage Pro",
+  "version": "1.0.0",
+  "description": "Chụp toàn trang web, vùng chọn, phần tử DOM, khung cuộn nội bộ (SPA) kèm trình chỉnh sửa miễn phí (Crop, Vẽ, Blur, Mockup, Xuất PNG/JPG/WebP/PDF).",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "contextMenus",
+    "unlimitedStorage"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "GoFullPage Pro — Chụp màn hình toàn trang",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "options_page": "options/options.html",
+  "commands": {
+    "capture-full-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Chụp toàn trang (Full Page)"
+    },
+    "capture-visible": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Chụp vùng đang hiển thị (Visible)"
+    },
+    "capture-region": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Kéo chọn vùng chụp (Region)"
+    },
+    "capture-element": {
+      "suggested_key": {
+        "default": "Alt+Shift+E"
+      },
+      "description": "Chọn phần tử DOM để chụp (Element)"
+    }
+  }
+}

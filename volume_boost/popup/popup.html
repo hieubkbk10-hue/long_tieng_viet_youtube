@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volume Boost Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon-32.png" alt="Logo" width="22" height="22" class="brand-icon" />
+        <span class="brand-title">VolumeBoost <span class="badge-pro">1000%</span></span>
+      </div>
+      <div class="header-actions">
+        <span id="status-pill" class="status-pill">Gốc</span>
+        <button id="btn-reset" class="btn-reset" title="Tắt khuếch đại & đưa về 100% gốc">100%</button>
+      </div>
+    </header>
+
+    <div id="error-box" class="error-box hidden" role="alert"></div>
+
+    <!-- Saved Domain 1-Click Restore Banner -->
+    <div id="domain-banner" class="domain-banner hidden">
+      <span id="domain-banner-text" class="domain-text"></span>
+      <button id="btn-apply-domain" class="btn-mini-primary" type="button">Bật ngay</button>
+    </div>
+
+    <main class="main">
+      <!-- 0-Click Auto-Optimize YouTube & Video Hero Switch -->
+      <button id="btn-auto-video" class="auto-hero" type="button" role="switch" aria-checked="false">
+        <span class="auto-icon" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+        </span>
+        <span class="auto-meta">
+          <span class="auto-title">Tự tối ưu YouTube &amp; Video</span>
+          <span class="auto-sub">Cân bằng · Lọc ồn · Chống rè (tự bật mọi video)</span>
+        </span>
+        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+      </button>
+
+      <!-- Hero Volume Card -->
+      <section class="card volume-card">
+        <div class="vol-top">
+          <button id="btn-mute" class="mute-btn" type="button" title="Tắt / Bật tiếng (Alt+Shift+M)">
+            <svg id="icon-vol-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg id="icon-vol-off" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          </button>
+          <div class="vol-meta">
+            <div id="tab-name" class="tab-name">Tab hiện tại</div>
+            <div class="vu-track" title="Mức âm thanh trực tiếp">
+              <div id="vu-fill" class="vu-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div id="vol-readout" class="vol-readout">100%</div>
+        </div>
+
+        <div class="slider-wrap">
+          <input id="vol-slider" type="range" min="0" max="1000" step="5" value="100" aria-label="Âm lượng" />
+          <div class="slider-ticks">
+            <span>0%</span>
+            <span>100%</span>
+            <span>400%</span>
+            <span>700%</span>
+            <span>1000%</span>
+          </div>
+        </div>
+
+        <!-- 1-Click Volume Quick Steps -->
+        <div class="step-grid" id="vol-steps">
+          <button class="step-btn" type="button" data-vol="0">Tắt</button>
+          <button class="step-btn active" type="button" data-vol="100">100%</button>
+          <button class="step-btn" type="button" data-vol="200">200%</button>
+          <button class="step-btn" type="button" data-vol="400">400%</button>
+          <button class="step-btn" type="button" data-vol="700">700%</button>
+          <button class="step-btn" type="button" data-vol="1000">1000%</button>
+        </div>
+      </section>
+
+      <!-- 1-Click Sound Presets & 6 Smart Feature Chips -->
+      <section class="card">
+        <div class="preset-row" id="preset-group">
+          <button class="preset-btn active" type="button" data-preset="flat">Mặc định</button>
+          <button class="preset-btn" type="button" data-preset="voice" title="Đẩy tần số giọng nói rõ nét">Rõ giọng</button>
+          <button class="preset-btn" type="button" data-preset="bass" title="Tăng âm trầm sâu mạnh">Bass+</button>
+          <button class="preset-btn" type="button" data-preset="night" title="Nâng lời thoại nhỏ, nén tiếng nổ">Ban đêm</button>
+          <button class="preset-btn" type="button" data-preset="cinema" title="Sáng chi tiết cho phim & game">Phim</button>
+        </div>
+
+        <div class="chip-grid">
+          <button id="chip-leveler" class="toggle-chip" type="button" title="Tự cân bằng âm lượng, chống giật mình khi quảng cáo lớn">
+            <span class="dot"></span><span>Cân bằng</span>
+          </button>
+          <button id="chip-clean" class="toggle-chip" type="button" title="Lọc tiếng quạt, gió ù nền 50/60Hz và làm trong giọng nói">
+            <span class="dot"></span><span>Lọc ồn</span>
+          </button>
+          <button id="chip-limiter" class="toggle-chip active" type="button" title="Nén đỉnh 3 cấp chống rè & bảo vệ loa tới 1000%">
+            <span class="dot"></span><span>Chống rè</span>
+          </button>
+          <button id="chip-solo" class="toggle-chip" type="button" title="Tắt tiếng toàn bộ tab khác, chỉ nghe duy nhất tab này">
+            <span class="dot"></span><span>Solo tab</span>
+          </button>
+          <button id="chip-mono" class="toggle-chip" type="button" title="Gộp 2 kênh Trái/Phải — sửa video chỉ nghe 1 bên tai">
+            <span class="dot"></span><span>Âm Mono</span>
+          </button>
+          <button id="chip-remember" class="toggle-chip active" type="button" title="Tự nhớ cấu hình âm thanh theo từng trang web">
+            <span class="dot"></span><span>Nhớ trang</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Collapsible Pro EQ & L/R Balance -->
+      <section class="card eq-card">
+        <button id="btn-toggle-eq" class="accordion-head" type="button">
+          <span>EQ 3 băng &amp; Cân bằng L/R</span>
+          <svg class="chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <div id="eq-body" class="eq-body hidden">
+          <div class="eq-row">
+            <span class="eq-label">Bass</span>
+            <input id="eq-bass" type="range" min="-12" max="12" step="0.5" value="0" />
+            <span id="eq-bass-val" class="eq-val">0 dB</span>
+          </div>
+          <div class="eq-row">
+            <span class="eq-label">Mid</span>
+            <input id="eq-mid" type="range" min="-12" max="12" step="0.5" value="0" />
+            <span id="eq-mid-val" class="eq-val">0 dB</span>
+          </div>
+          <div class="eq-row">
+            <span class="eq-label">Treble</span>
+            <input id="eq-treble" type="range" min="-12" max="12" step="0.5" value="0" />
+            <span id="eq-treble-val" class="eq-val">0 dB</span>
+          </div>
+          <div class="eq-row">
+            <span class="eq-label">L / R</span>
+            <input id="eq-balance" type="range" min="-100" max="100" step="5" value="0" />
+            <span id="eq-balance-val" class="eq-val">Giữa</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible Extras: Bluetooth Delay, Karaoke, Pitch & Sleep Timer -->
+      <section class="card eq-card">
+        <button id="btn-toggle-extras" class="accordion-head" type="button">
+          <span class="acc-title-wrap">
+            <span>Bluetooth · Karaoke · Hẹn giờ</span>
+            <span id="extras-badge" class="mini-badge hidden">Đang dùng</span>
+          </span>
+          <svg class="chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <div id="extras-body" class="eq-body hidden">
+          <!-- Bluetooth Delay -->
+          <div class="eq-row wide-label">
+            <span class="eq-label" title="Trễ âm thanh khớp hình khi dùng tai nghe Bluetooth">Trễ BT</span>
+            <input id="ctrl-delay" type="range" min="0" max="1000" step="25" value="0" />
+            <span id="ctrl-delay-val" class="eq-val">0 ms</span>
+          </div>
+
+          <!-- Pitch Shift -->
+          <div class="eq-row wide-label">
+            <span class="eq-label" title="Đổi tông giọng video/nhạc (-6 đến +6 nửa cung)">Tông</span>
+            <input id="ctrl-pitch" type="range" min="-6" max="6" step="1" value="0" />
+            <span id="ctrl-pitch-val" class="eq-val">0 st</span>
+          </div>
+
+          <!-- Karaoke 1-Click -->
+          <div class="inline-tool-row">
+            <span class="eq-label">Karaoke</span>
+            <button id="chip-karaoke" class="toggle-chip compact" type="button" title="Khử giọng ca sĩ kênh giữa, giữ nguyên bass & nhạc nền">
+              <span class="dot"></span><span>Khử giọng hát</span>
+            </button>
+          </div>
+
+          <!-- Sleep Timer -->
+          <div class="sleep-row">
+            <div class="sleep-head">
+              <span class="eq-label">Hẹn giờ tắt (Fade-out)</span>
+              <span id="sleep-countdown" class="sleep-pill hidden"></span>
+            </div>
+            <div class="sleep-grid" id="sleep-group">
+              <button class="step-btn active" type="button" data-mins="0">Tắt</button>
+              <button class="step-btn" type="button" data-mins="15">15p</button>
+              <button class="step-btn" type="button" data-mins="30">30p</button>
+              <button class="step-btn" type="button" data-mins="60">60p</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Multi-Tab Audio Mixer -->
+      <section id="tabs-section" class="card tabs-card hidden">
+        <div class="tabs-head">
+          <span class="tabs-title">Mixer đa tab</span>
+          <span id="tabs-count" class="tabs-count">0 tab</span>
+        </div>
+        <div id="tabs-list" class="tabs-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

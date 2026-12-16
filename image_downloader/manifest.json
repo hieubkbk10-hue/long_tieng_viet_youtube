@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "Image & Video Downloader Pro",
+  "short_name": "MediaGrab Pro",
+  "version": "1.0.0",
+  "description": "Tải hàng loạt ảnh, video, SVG & nền CSS với 1 click: tự nâng cấp ảnh gốc HD, đổi WebP/AVIF sang PNG/JPG, đóng gói 1 file ZIP gọn nhẹ.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Image & Video Downloader Pro",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "commands": {
+    "open-gallery": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "Mở Gallery quét toàn bộ Ảnh & Video của trang"
+    },
+    "pick-media": {
+      "suggested_key": {
+        "default": "Alt+Shift+X"
+      },
+      "description": "Chọn trực tiếp Ảnh/Video trên trang để tải ngay"
+    }
+  }
+}

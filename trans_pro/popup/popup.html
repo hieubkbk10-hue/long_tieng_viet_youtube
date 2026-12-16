@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TransPro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon-32.png" alt="TransPro" width="24" height="24" class="brand-icon" />
+        <span class="brand-title">TransPro <span class="badge-pro">PRO</span></span>
+      </div>
+      <select id="selTargetLang" class="lang-select" aria-label="Ngôn ngữ dịch trang"></select>
+    </header>
+
+    <div id="errorBox" class="error-box hidden" role="alert"></div>
+
+    <main class="main">
+      <!-- Primary 1-Click Bilingual Page CTA -->
+      <section class="card page-card">
+        <button id="btnBilingualHero" class="hero-cta" type="button">
+          <span class="hero-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m5 8 6 6" />
+              <path d="m4 14 6-6 2-3" />
+              <path d="M2 5h12" />
+              <path d="M7 2h1" />
+              <path d="m22 22-5-10-5 10" />
+              <path d="M14 18h6" />
+            </svg>
+          </span>
+          <span class="hero-info">
+            <span id="heroCtaTitle" class="hero-title">Dịch Song Ngữ Trang Này</span>
+            <span class="hero-sub">Giữ nguyên chữ gốc · Không dịch bậy code</span>
+          </span>
+          <span class="kbd">Alt+Shift+T</span>
+        </button>
+
+        <div class="mode-row">
+          <div class="segmented" role="group" aria-label="Chế độ hiển thị trang">
+            <button class="seg-btn active" type="button" data-mode="original">Gốc</button>
+            <button class="seg-btn" type="button" data-mode="bilingual">Song ngữ</button>
+            <button class="seg-btn" type="button" data-mode="replace">Chỉ dịch</button>
+          </div>
+          <button id="btnAutoDomain" class="mini-chip" type="button" title="Tự động dịch song ngữ mỗi khi mở trang này">
+            <span class="dot"></span><span>Tự dịch web này</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Instant Quick Scratchpad (Replaces translate.google.com tab) -->
+      <section class="card scratch-card">
+        <textarea
+          id="quickInput"
+          class="quick-input"
+          rows="2"
+          placeholder="Gõ hoặc dán chữ cần dịch nhanh (tự đảo chiều Anh ⇄ Việt)..."
+        ></textarea>
+
+        <div id="quickResultWrap" class="quick-result hidden">
+          <div id="quickOutput" class="quick-output"></div>
+          <div class="quick-foot">
+            <span id="quickLangBadge" class="mini-pill">AUTO → VI</span>
+            <div class="quick-actions">
+              <button id="btnQuickSpeak" class="tiny-btn" type="button" title="Nghe phát âm 1.0x">🔊</button>
+              <button id="btnQuickSlow" class="tiny-btn" type="button" title="Nghe chậm 0.7x">🐢</button>
+              <button id="btnQuickCopy" class="tiny-btn" type="button">Copy</button>
+              <button id="btnQuickSave" class="tiny-btn" type="button" title="Lưu từ vựng">★ Lưu</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 Smart Feature Toggle Chips -->
+      <section class="chip-grid">
+        <button id="chipAltHover" class="toggle-chip active" type="button" title="Rê chuột vào đoạn bất kỳ rồi bấm phím Alt để dịch ngay">
+          <span class="dot"></span><span>Alt dịch đoạn</span>
+        </button>
+        <button id="chipTripleSpace" class="toggle-chip active" type="button" title="Gõ tiếng Việt trong ô chat/GitHub rồi bấm Space 3 lần (hoặc Alt+Enter) → thành tiếng Anh">
+          <span class="dot"></span><span>3×Space ô chat</span>
+        </button>
+        <button id="chipYtSubs" class="toggle-chip active" type="button" title="Tự động hiện phụ đề song ngữ Anh + Việt trên YouTube">
+          <span class="dot"></span><span>Phụ đề YouTube</span>
+        </button>
+        <button id="chipSelection" class="toggle-chip active" type="button" title="Bôi đen bất kỳ từ/câu nào để hiện khung dịch tức thì">
+          <span class="dot"></span><span>Bôi đen dịch ngay</span>
+        </button>
+      </section>
+
+      <!-- Collapsible Vocabulary Book -->
+      <section class="card acc-card">
+        <button id="btnToggleVocab" class="acc-head" type="button">
+          <span class="acc-left">
+            <span>Sổ Từ Vựng</span>
+            <span id="vocabCount" class="count-pill">0</span>
+          </span>
+          <svg class="chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="vocabBody" class="acc-body hidden">
+          <div class="vocab-bar">
+            <input id="vocabSearch" class="small-input" type="search" placeholder="Tìm từ đã lưu..." />
+            <button id="btnExportVocab" class="tiny-btn" type="button" title="Tải file CSV từ vựng">CSV</button>
+          </div>
+          <div id="vocabList" class="vocab-list"></div>
+        </div>
+      </section>
+
+      <!-- Collapsible AI Engine & Advanced Settings -->
+      <section class="card acc-card">
+        <button id="btnToggleAi" class="acc-head" type="button">
+          <span class="acc-left">
+            <span>Bộ dịch &amp; Cài đặt AI</span>
+            <span id="engineBadge" class="count-pill">Miễn phí</span>
+          </span>
+          <svg class="chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="aiBody" class="acc-body hidden">
+          <div class="field-row">
+            <label for="selEngine">Động cơ</label>
+            <select id="selEngine" class="small-select">
+              <option value="free">Miễn phí siêu tốc (Không cần Key)</option>
+              <option value="gemini">Google Gemini (AI)</option>
+              <option value="openai">OpenAI GPT-4o mini (AI)</option>
+              <option value="deepseek">DeepSeek Chat (AI)</option>
+            </select>
+          </div>
+
+          <div id="aiKeyRow" class="field-row hidden">
+            <label for="inpApiKey">API Key</label>
+            <input id="inpApiKey" class="small-input" type="password" placeholder="Dán API key..." autocomplete="off" />
+          </div>
+
+          <div class="field-row">
+            <label for="selInputLang">3×Space →</label>
+            <select id="selInputLang" class="small-select"></select>
+          </div>
+
+          <div class="field-row">
+            <label for="selTone">Văn phong</label>
+            <select id="selTone" class="small-select">
+              <option value="natural">Tự nhiên đời thường</option>
+              <option value="dev">Kỹ thuật Dev / IT</option>
+              <option value="formal">Email công việc lịch sự</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <label>Bảo vệ Code</label>
+            <button id="chipProtectCode" class="toggle-chip compact active" type="button">
+              <span class="dot"></span><span>Giữ nguyên code &amp; biến</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

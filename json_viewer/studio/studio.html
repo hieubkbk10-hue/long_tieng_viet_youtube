@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Studio — Viewer, Converter & Diff Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="studio.css" />
+</head>
+<body>
+  <div class="studio">
+    <header class="topbar">
+      <div class="brand">
+        <img src="../icons/icon-32.png" alt="JSON Pro" width="24" height="24" class="brand-icon" />
+        <span class="brand-name">JSON Studio</span>
+        <span class="badge-pro">PRO</span>
+        <span id="sourceBadge" class="source-pill hidden"></span>
+      </div>
+
+      <nav class="segmented" role="tablist" aria-label="Chế độ JSON Studio">
+        <button type="button" class="seg-btn active" data-mode="tree">Cây &amp; JSONPath</button>
+        <button type="button" class="seg-btn" data-mode="ts">→ TypeScript</button>
+        <button type="button" class="seg-btn" data-mode="zod">→ Zod Schema</button>
+        <button type="button" class="seg-btn" data-mode="diff">So sánh Diff</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="btnLoadSample" class="btn" type="button">Dữ liệu mẫu</button>
+        <button id="btnFormatJson" class="btn" type="button">Định dạng</button>
+        <button id="btnMinifyJson" class="btn" type="button">Thu gọn</button>
+        <button id="btnDownloadJson" class="btn primary" type="button">Tải .json</button>
+      </div>
+    </header>
+
+    <!-- Single-JSON Workspace (Tree / TypeScript / Zod) -->
+    <main id="singleWorkspace" class="workspace split-view">
+      <section class="pane card">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <span class="pane-title">JSON đầu vào</span>
+            <span id="singleStatusPill" class="pill neutral">Chưa có dữ liệu</span>
+          </div>
+          <div class="pane-head-actions">
+            <button id="btnPasteMain" class="mini-btn" type="button">Dán</button>
+            <button id="btnCopyMain" class="mini-btn" type="button">Copy</button>
+            <button id="btnClearMain" class="mini-btn" type="button">Xóa</button>
+          </div>
+        </div>
+        <textarea
+          id="mainJsonInput"
+          class="code-editor"
+          spellcheck="false"
+          placeholder="Dán JSON API response vào đây..."
+        ></textarea>
+      </section>
+
+      <!-- Right Pane: Tree Mode -->
+      <section id="treePane" class="pane card">
+        <div class="pane-head">
+          <div class="search-wrap">
+            <input
+              id="treeSearchInput"
+              class="search-input"
+              type="search"
+              placeholder="Tìm theo key hoặc value..."
+              autocomplete="off"
+            />
+            <span id="treeMatchBadge" class="match-badge hidden">0 khớp</span>
+          </div>
+          <div class="pane-head-actions">
+            <button id="btnExpandAll" class="mini-btn" type="button">Mở hết</button>
+            <button id="btnCollapseAll" class="mini-btn" type="button">Thu gọn</button>
+          </div>
+        </div>
+        <div id="treeContainer" class="tree-body"></div>
+      </section>
+
+      <!-- Right Pane: Converter Mode (TypeScript / Zod) -->
+      <section id="convertPane" class="pane card hidden">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <span id="convertTitle" class="pane-title">TypeScript Interfaces</span>
+            <input
+              id="rootNameInput"
+              class="mini-input"
+              type="text"
+              value="Root"
+              placeholder="Tên Root"
+              aria-label="Tên kiểu gốc"
+            />
+          </div>
+          <div class="pane-head-actions">
+            <button id="btnCopyConverted" class="mini-btn primary" type="button">Sao chép Code</button>
+            <button id="btnDownloadConverted" class="mini-btn" type="button">Tải .ts</button>
+          </div>
+        </div>
+        <pre id="convertOutput" class="code-output"></pre>
+      </section>
+    </main>
+
+    <!-- Diff Workspace -->
+    <main id="diffWorkspace" class="workspace diff-view hidden">
+      <div class="diff-editors">
+        <section class="pane card">
+          <div class="pane-head">
+            <div class="pane-head-left">
+              <span class="pane-title">Payload A (Trước)</span>
+              <span id="diffStatusA" class="pill neutral">—</span>
+            </div>
+            <div class="pane-head-actions">
+              <button id="btnPasteA" class="mini-btn" type="button">Dán A</button>
+              <button id="btnFormatA" class="mini-btn" type="button">Đẹp</button>
+            </div>
+          </div>
+          <textarea
+            id="diffInputA"
+            class="code-editor diff-ta"
+            spellcheck="false"
+            placeholder="Dán JSON cũ (A)..."
+          ></textarea>
+        </section>
+
+        <section class="pane card">
+          <div class="pane-head">
+            <div class="pane-head-left">
+              <span class="pane-title">Payload B (Sau)</span>
+              <span id="diffStatusB" class="pill neutral">—</span>
+            </div>
+            <div class="pane-head-actions">
+              <button id="btnSwapDiff" class="mini-btn" type="button">Đổi A ↔ B</button>
+              <button id="btnPasteB" class="mini-btn" type="button">Dán B</button>
+              <button id="btnFormatB" class="mini-btn" type="button">Đẹp</button>
+            </div>
+          </div>
+          <textarea
+            id="diffInputB"
+            class="code-editor diff-ta"
+            spellcheck="false"
+            placeholder="Dán JSON mới (B)..."
+          ></textarea>
+        </section>
+      </div>
+
+      <section class="card diff-results-card">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <span class="pane-title">Kết quả so sánh</span>
+            <div id="diffSummary" class="diff-summary"></div>
+          </div>
+          <div class="filter-chips" role="group" aria-label="Lọc loại thay đổi">
+            <button type="button" class="chip active" data-filter="all">Tất cả</button>
+            <button type="button" class="chip" data-filter="added">Thêm</button>
+            <button type="button" class="chip" data-filter="removed">Xóa</button>
+            <button type="button" class="chip" data-filter="changed">Đổi</button>
+          </div>
+        </div>
+        <div id="diffList" class="diff-list"></div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="studio.js"></script>
+</body>
+</html>

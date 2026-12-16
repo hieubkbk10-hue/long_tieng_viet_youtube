@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image & Video Downloader Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon-32.png" alt="Logo" width="22" height="22" class="brand-icon" />
+        <span class="brand-title">MediaGrab <span class="badge-pro">PRO</span></span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-picker" class="tool-pill" title="Click chọn trực tiếp Ảnh/Video trên trang (Alt+Shift+X)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+          <span>Chọn</span>
+        </button>
+        <button id="btn-deep-scan" class="tool-pill" title="Tự cuộn trang để quét thêm ảnh/video lazy-load">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Quét sâu</span>
+        </button>
+        <button id="btn-expand" class="icon-btn" title="Mở Gallery toàn màn hình (Alt+Shift+D)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Type Tabs + Format Strip -->
+    <div class="toolbar">
+      <div class="segmented" id="kind-tabs">
+        <button class="seg-btn active" data-kind="all">Tất cả <span class="cnt" id="cnt-all">0</span></button>
+        <button class="seg-btn" data-kind="image">Ảnh <span class="cnt" id="cnt-image">0</span></button>
+        <button class="seg-btn" data-kind="video">Video <span class="cnt" id="cnt-video">0</span></button>
+        <button class="seg-btn" data-kind="svg">SVG <span class="cnt" id="cnt-svg">0</span></button>
+      </div>
+
+      <div class="chip-bar">
+        <button id="chip-hide-small" class="chip active" title="Ẩn icon & ảnh nhỏ hơn 100px">Ẩn nhỏ</button>
+        <button id="chip-hd-only" class="chip" title="Chỉ giữ ảnh lớn >= 800px & Video">Chỉ HD</button>
+        <button id="chip-upgrade-hd" class="chip active" title="Tự đổi link thumbnail sang ảnh gốc HD">Nâng HD</button>
+        <div class="format-mini" id="format-group" title="Đổi định dạng ảnh khi tải">
+          <button class="fmt-btn active" data-fmt="original">Gốc</button>
+          <button class="fmt-btn" data-fmt="png">PNG</button>
+          <button class="fmt-btn" data-fmt="jpg">JPG</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="error-box" class="error-box hidden" role="alert"></div>
+
+    <!-- Media Grid -->
+    <main class="grid-wrap">
+      <div id="loading-box" class="state-box">
+        <div class="spinner"></div>
+        <span>Đang quét ảnh & video...</span>
+      </div>
+      <div id="empty-box" class="state-box hidden">
+        <span>Không thấy ảnh/video phù hợp.</span>
+        <button id="btn-empty-deep" class="btn btn-secondary btn-sm">Thử quét sâu</button>
+      </div>
+      <div id="media-grid" class="media-grid"></div>
+    </main>
+
+    <!-- Sticky Bottom Action Bar -->
+    <footer class="footer">
+      <div class="footer-left">
+        <button id="btn-toggle-all" class="btn-link">Chọn tất</button>
+        <button id="btn-copy-links" class="btn-link" title="Copy danh sách link đã chọn">Copy link</button>
+      </div>
+      <div class="footer-right">
+        <button id="btn-dl-separate" class="btn btn-secondary btn-sm" disabled>Tải rời</button>
+        <button id="btn-dl-zip" class="btn btn-primary btn-sm" disabled>Tải ZIP (0)</button>
+      </div>
+    </footer>
+
+    <!-- Quick Lightbox Preview -->
+    <div id="lightbox" class="lightbox hidden">
+      <div class="lightbox-backdrop" id="lb-backdrop"></div>
+      <div class="lightbox-card">
+        <div class="lb-head">
+          <span id="lb-meta" class="lb-meta"></span>
+          <button id="lb-close" class="icon-btn">✕</button>
+        </div>
+        <div class="lb-body" id="lb-body"></div>
+        <div class="lb-foot">
+          <button id="lb-copy-url" class="btn btn-secondary btn-sm">Copy URL</button>
+          <button id="lb-copy-img" class="btn btn-secondary btn-sm">Copy ảnh</button>
+          <button id="lb-download" class="btn btn-primary btn-sm">Tải xuống</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

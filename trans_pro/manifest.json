@@ -1,0 +1,80 @@
+{
+  "manifest_version": 3,
+  "name": "TransPro — Dịch Song Ngữ, Ô Chat & Phụ Đề YouTube",
+  "short_name": "TransPro",
+  "version": "1.0.0",
+  "description": "Dịch song ngữ toàn trang giữ nguyên code, trỏ chuột + Alt dịch đoạn, bấm 3×Space dịch thẳng trong ô chat, bôi đen tra từ kèm phát âm & phụ đề song ngữ YouTube 0-click.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://translate.googleapis.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.deepseek.com/*"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "TransPro — Dịch Song Ngữ & Trợ Lý Dịch Siêu Tốc",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content/translator.js"
+      ],
+      "css": [
+        "content/translator.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "lib/constants.js",
+        "lib/translator-core.js"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "commands": {
+    "toggle-bilingual": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Bật / Tắt dịch song ngữ toàn trang"
+    },
+    "toggle-replace": {
+      "suggested_key": {
+        "default": "Alt+Shift+Y"
+      },
+      "description": "Chuyển nhanh Song ngữ / Chỉ bản dịch / Gốc"
+    }
+  }
+}

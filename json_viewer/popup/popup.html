@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Viewer, Converter & Diff Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon-32.png" alt="JSON Pro" width="24" height="24" />
+        <div class="brand-title">
+          JSON Pro
+          <span class="badge-pro">PRO</span>
+        </div>
+      </div>
+      <button id="btnOpenStudioTop" class="btn-ghost" type="button" title="Mở toàn màn hình JSON Studio">
+        Studio ↗
+      </button>
+    </header>
+
+    <main class="main">
+      <!-- Quick JSON Paste Scratchpad -->
+      <section class="editor-card">
+        <div class="card-head">
+          <span class="mini-label">Dán nhanh JSON</span>
+          <div class="head-actions">
+            <button id="btnPasteClip" class="mini-btn" type="button">Dán</button>
+            <button id="btnSample" class="mini-btn" type="button">Mẫu</button>
+            <button id="btnClear" class="mini-btn" type="button">Xóa</button>
+          </div>
+        </div>
+        <textarea
+          id="jsonInput"
+          class="json-textarea"
+          spellcheck="false"
+          placeholder='{"id": 1, "name": "Antigravity", "active": true}'
+        ></textarea>
+        <div class="status-bar">
+          <span id="statusPill" class="status-pill neutral">Sẵn sàng · Tự định dạng trang API JSON</span>
+        </div>
+      </section>
+
+      <!-- Primary CTA -->
+      <button id="btnOpenTree" class="mode-card primary" type="button">
+        <span class="primary-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </svg>
+        </span>
+        <span class="mode-info">
+          <span class="mode-name">Mở Cây JSON &amp; Tìm kiếm</span>
+          <span class="mode-desc">Copy JSONPath 1-click · Gập mở nhánh</span>
+        </span>
+        <span class="arrow-chip">↗</span>
+      </button>
+
+      <!-- 4 Dev 1-Click Tools -->
+      <div class="tool-grid">
+        <button id="btnCopyTs" class="tool-tile" type="button" title="Chuyển sang TypeScript Interface và sao chép">
+          <span class="tile-badge ts">TS</span>
+          <span class="tile-label">→ TypeScript</span>
+        </button>
+
+        <button id="btnCopyZod" class="tool-tile" type="button" title="Chuyển sang Zod Schema và sao chép">
+          <span class="tile-badge zod">Z</span>
+          <span class="tile-label">→ Zod Schema</span>
+        </button>
+
+        <button id="btnOpenDiff" class="tool-tile" type="button" title="Mở chế độ so sánh 2 payload API JSON">
+          <span class="tile-badge diff">±</span>
+          <span class="tile-label">So sánh Diff</span>
+        </button>
+
+        <button id="btnFormatCopy" class="tool-tile" type="button" title="Định dạng đẹp 2 spaces và sao chép">
+          <span class="tile-badge fmt">{ }</span>
+          <span class="tile-label">Đẹp &amp; Copy</span>
+        </button>
+      </div>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
