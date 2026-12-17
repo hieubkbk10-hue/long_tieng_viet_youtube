@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamVault Pro</title>
+  <link rel="stylesheet" href="../lib/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon-32.png" alt="StreamVault" width="24" height="24" class="brand-icon" />
+        <div class="brand-text">
+          <span class="brand-title">StreamVault</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-engine-status" class="engine-pill is-offline" type="button" title="Xem trạng thái Rust Turbo Engine">
+          <svg class="engine-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+          <span id="engine-label">Chế độ trình duyệt</span>
+        </button>
+
+        <button id="btn-rescan" class="icon-btn" type="button" title="Quét lại video trên tab này">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Rust Engine Info Drawer -->
+    <section id="engine-drawer" class="engine-drawer hidden" aria-label="Thông tin Rust Turbo Engine">
+      <div class="engine-drawer-head">
+        <span class="engine-drawer-title" id="engine-drawer-title">Rust Turbo Engine (127.0.0.1:47821)</span>
+        <button id="btn-close-drawer" class="icon-btn icon-btn-sm" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div id="engine-drawer-body" class="engine-drawer-body"></div>
+      <div class="engine-drawer-foot">
+        <label class="cookie-toggle">
+          <input id="chk-attach-cookie" type="checkbox" checked />
+          <span>Gửi phiên tab tới Rust cục bộ (cho Bilibili HD / FB riêng tư)</span>
+        </label>
+        <button id="btn-recheck-engine" class="btn btn-secondary btn-xs" type="button">Kiểm tra lại</button>
+      </div>
+    </section>
+
+    <!-- 3-Tab Segmented Navigation -->
+    <nav class="nav-wrap" aria-label="Chế độ tải">
+      <div class="segmented" role="tablist">
+        <button class="seg-btn active" role="tab" aria-selected="true" data-tab="detect" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span>Trang này</span>
+        </button>
+        <button class="seg-btn" role="tab" aria-selected="false" data-tab="fb-private" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>FB Riêng tư</span>
+        </button>
+        <button class="seg-btn" role="tab" aria-selected="false" data-tab="downloads" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Đang tải</span>
+          <span id="dl-badge" class="tab-cnt tabular hidden">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main Scrollable Content -->
+    <main class="main">
+      <!-- TAB 1: AUTO DETECT -->
+      <section id="panel-detect" class="tab-panel">
+        <!-- Verification / CAPTCHA notice (transparent, zero bypass) -->
+        <div id="verify-banner" class="notice notice-warn hidden" role="status">
+          <svg class="notice-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <div class="notice-body">
+            <strong>Cần xác minh trên trình duyệt</strong>
+            <p>Trang đang yêu cầu đăng nhập hoặc xác minh người dùng (CAPTCHA). Hãy hoàn tất trực tiếp trên tab đang mở rồi bấm <b>Quét lại</b>.</p>
+          </div>
+        </div>
+
+        <div id="error-banner" class="notice notice-error hidden" role="alert">
+          <svg class="notice-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <div class="notice-body" id="error-text"></div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="detect-loading" class="state-card">
+          <div class="spinner" aria-hidden="true"></div>
+          <p class="state-title">Đang đọc luồng video...</p>
+          <p class="state-sub">Kiểm tra YouTube, Bilibili, Facebook, TikTok & luồng mạng</p>
+        </div>
+
+        <!-- Empty State (RUI-120/121: clean, focused, no cluttered filters) -->
+        <div id="detect-empty" class="state-card hidden">
+          <div class="empty-ic-wrap" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+          </div>
+          <p class="state-title" id="empty-title">Chưa phát hiện video trên tab này</p>
+          <p class="state-sub" id="empty-sub">Mở video và bấm phát vài giây trên một trong 4 nền tảng hỗ trợ rồi quét lại.</p>
+          <div class="platform-strip">
+            <span class="plat-pill pill-youtube">YouTube</span>
+            <span class="plat-pill pill-bilibili">Bilibili</span>
+            <span class="plat-pill pill-facebook">Facebook</span>
+            <span class="plat-pill pill-tiktok">TikTok</span>
+          </div>
+          <div class="empty-actions">
+            <button id="btn-empty-rescan" class="btn btn-secondary" type="button">Quét lại trang</button>
+            <button id="btn-goto-fb-private" class="btn-link" type="button">Dán nguồn FB Riêng tư</button>
+          </div>
+        </div>
+
+        <!-- Detected Video Hero + Multi-Video Picker + Quality List -->
+        <div id="detect-result" class="detect-result hidden">
+          <!-- Multi-Video Live Scroll Picker (auto-shown when >= 2 videos found) -->
+          <div id="video-picker-wrap" class="video-picker-wrap hidden">
+            <div class="section-head">
+              <span class="section-label tabular" id="video-picker-label">Đã rà thấy 0 video</span>
+              <div class="picker-head-actions">
+                <button id="btn-clear-tab-cache" class="btn-link btn-link-xs" type="button" title="Xóa các video đã cuộn qua trước đó">Dọn cũ</button>
+                <span class="plat-pill pill-success">Tự rà</span>
+              </div>
+            </div>
+            <div id="video-picker-rail" class="video-picker-rail" role="listbox" aria-label="Chọn video đã phát hiện"></div>
+          </div>
+
+          <article class="video-hero">
+            <div class="thumb-box">
+              <img id="video-thumb" class="thumb-img hidden" alt="Ảnh thu nhỏ video" />
+              <div id="thumb-fallback" class="thumb-fallback">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              </div>
+              <span id="video-duration" class="duration-chip tabular hidden">00:00</span>
+            </div>
+            <div class="video-meta">
+              <div class="meta-top">
+                <span id="platform-badge" class="plat-pill pill-generic">Web</span>
+                <span id="track-count" class="meta-count tabular">0 chất lượng</span>
+              </div>
+              <h1 id="video-title" class="video-title">Tên video</h1>
+              <p id="video-author" class="video-author hidden"></p>
+            </div>
+          </article>
+
+          <div class="section-head">
+            <span class="section-label">Chọn chất lượng tải</span>
+            <div class="filter-pills" id="track-filters">
+              <button class="f-pill active" data-filter="all" type="button">Tất cả</button>
+              <button class="f-pill" data-filter="video" type="button">Video</button>
+              <button class="f-pill" data-filter="audio" type="button">Âm thanh</button>
+            </div>
+          </div>
+
+          <div id="track-list" class="track-list" role="radiogroup" aria-label="Danh sách chất lượng video"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: FACEBOOK PRIVATE 1-CLICK AUTO-FETCH (RUST / BROWSER SESSION) -->
+      <section id="panel-fb-private" class="tab-panel hidden">
+        <div class="fb-auto-card">
+          <div class="guide-head">
+            <span class="plat-pill pill-facebook">Tự đọc 1-click · Không cần Ctrl+U</span>
+            <span id="fb-fetch-mode-tag" class="meta-count">100% cục bộ</span>
+          </div>
+          <p class="fb-auto-desc">Dán link bài viết/nhóm riêng tư bạn có quyền xem — <b>Rust Engine</b> (hoặc phiên đăng nhập trình duyệt) sẽ tự kéo dữ liệu và tách video ngay.</p>
+
+          <div class="url-input-wrap">
+            <label for="fb-url-input" class="field-label">Đường dẫn video Facebook</label>
+            <input
+              id="fb-url-input"
+              type="url"
+              class="url-input"
+              placeholder="https://www.facebook.com/groups/... hoặc /reel/..."
+              spellcheck="false"
+            />
+          </div>
+
+          <div class="source-actions">
+            <button id="btn-fb-use-tab" class="btn btn-secondary" type="button">Lấy từ tab này</button>
+            <button id="btn-fb-fetch-url" class="btn btn-primary btn-grow" type="button">Quét video ngay</button>
+          </div>
+        </div>
+
+        <div id="fb-private-loading" class="state-card state-card-sm hidden">
+          <div class="spinner" aria-hidden="true"></div>
+          <p class="state-title" id="fb-loading-label">Đang đọc trang Facebook...</p>
+        </div>
+
+        <div id="fb-private-notice" class="notice notice-warn hidden" role="status"></div>
+        <div id="fb-private-results" class="track-list hidden"></div>
+
+        <!-- Collapsed manual fallback (only if user ever wants manual HTML paste) -->
+        <details class="manual-fallback">
+          <summary class="manual-summary">Dự phòng: Dán mã nguồn HTML thủ công</summary>
+          <div class="manual-body">
+            <textarea
+              id="fb-source-input"
+              class="source-textarea"
+              rows="3"
+              placeholder="Dán mã nguồn HTML nếu cần..."
+              spellcheck="false"
+            ></textarea>
+            <div class="source-actions">
+              <button id="btn-clear-fb" class="btn-link" type="button">Xóa trắng</button>
+              <button id="btn-parse-fb" class="btn btn-secondary btn-xs" type="button">Phân tích HTML</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- TAB 3: DOWNLOAD QUEUE (RUST TURBO ENGINE) -->
+      <section id="panel-downloads" class="tab-panel hidden">
+        <div id="dl-offline-card" class="state-card hidden">
+          <div class="empty-ic-wrap is-primary" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <p class="state-title">Rust Turbo Engine chưa chạy</p>
+          <p class="state-sub">Mở <code>rust-engine\start-engine.bat</code> để tải song song 6 luồng siêu nhanh và tự ghép Video HD + Âm thanh (YouTube, Bilibili, FB DASH) bằng FFmpeg.</p>
+          <button id="btn-dl-recheck" class="btn btn-secondary" type="button">Kết nối lại Engine</button>
+        </div>
+
+        <div id="dl-toolbar" class="section-head hidden">
+          <span class="section-label" id="dl-summary">Hàng đợi Rust Turbo</span>
+          <button id="btn-clear-done" class="btn-link" type="button">Dọn mục đã xong</button>
+        </div>
+
+        <div id="dl-empty" class="state-card hidden">
+          <p class="state-title">Chưa có video nào đang tải</p>
+          <p class="state-sub">Chọn chất lượng ở tab <b>Trang này</b> và bấm <b>Tải xuống</b> để theo dõi tốc độ MB/s trực tiếp tại đây.</p>
+        </div>
+
+        <div id="dl-list" class="dl-list"></div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom Action Footer (Visible on Detect Tab when tracks exist) -->
+    <footer id="action-footer" class="footer hidden">
+      <button id="btn-copy-url" class="btn btn-secondary" type="button" title="Copy liên kết luồng đã chọn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span>Copy link</span>
+      </button>
+      <button id="btn-download-primary" class="btn btn-primary btn-grow" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span id="btn-download-label">Tải xuống</span>
+      </button>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+[package]
+name = "streamvault-engine"
+version = "1.0.0"
+edition = "2021"
+description = "Lightweight multi-connection Rust video download & FFmpeg muxing engine for StreamVault Pro"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "process", "fs"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "gzip", "deflate"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures-util = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

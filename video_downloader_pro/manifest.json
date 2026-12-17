@@ -1,0 +1,70 @@
+{
+  "manifest_version": 3,
+  "name": "StreamVault Pro — Video Downloader",
+  "short_name": "StreamVault",
+  "version": "1.3.0",
+  "description": "Tải video nhanh, trực quan chuẩn Refactoring UI cho YouTube, Bilibili, Facebook (công khai & riêng tư, tự rà khi cuộn) và TikTok — hỗ trợ Rust Turbo Engine.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "webRequest",
+    "cookies",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "StreamVault Pro — Tải Video Nhanh",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.facebook.com/*",
+        "https://fb.watch/*",
+        "https://*.tiktok.com/*"
+      ],
+      "js": ["content/live-hook.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.facebook.com/*",
+        "https://fb.watch/*",
+        "https://*.tiktok.com/*"
+      ],
+      "js": ["content/live-relay.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Mở StreamVault Pro để quét & tải video trên tab hiện tại"
+    }
+  }
+}
