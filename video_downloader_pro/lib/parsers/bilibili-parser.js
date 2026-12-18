@@ -62,38 +62,40 @@ export function parseBilibiliData(playinfo, initialState, metaHints = {}) {
       (a, b) => (b.height || 0) - (a.height || 0) || (b.bandwidth || 0) - (a.bandwidth || 0)
     );
 
-    for (const v of sortedVideos) {
-      const url = v.baseUrl || v.base_url;
-      const qnInfo = QN_LABELS[v.id] || {
-        label: v.height ? `${v.height}p` : `QN ${v.id}`,
-        height: v.height || 720,
-        badge: v.height >= 1080 ? 'FHD' : 'HD',
-      };
-      const estBytes =
-        duration > 0 && v.bandwidth > 0
-          ? Math.round(((v.bandwidth + (bestAudio?.bandwidth || 0)) * duration) / 8)
-          : 0;
-
-      tracks.push({
-        id: `bili_dash_${v.id}_${v.codecid || 0}`,
-        quality: qnInfo.label,
-        height: v.height || qnInfo.height,
-        ext: 'mp4',
-        codec: `${codecName(v.codecs, v.codecid)} · DASH + FFmpeg`,
-        videoUrl: url,
-        audioUrl: bestAudioUrl,
-        isDash: Boolean(bestAudioUrl),
-        hasAudio: Boolean(bestAudioUrl),
-        sizeBytes: estBytes,
-        badge: qnInfo.badge,
-        referer: 'https://www.bilibili.com/',
-      });
-    }
-
+    // STRICT AUDIO RULE: Only emit DASH video tracks when a valid audio track exists for muxing!
     if (bestAudioUrl) {
+      for (const v of sortedVideos) {
+        const url = v.baseUrl || v.base_url;
+        const qnInfo = QN_LABELS[v.id] || {
+          label: v.height ? `${v.height}p` : `QN ${v.id}`,
+          height: v.height || 720,
+          badge: v.height >= 1080 ? 'FHD' : 'HD',
+        };
+        const estBytes =
+          duration > 0 && v.bandwidth > 0
+            ? Math.round(((v.bandwidth + (bestAudio?.bandwidth || 0)) * duration) / 8)
+            : 0;
+
+        tracks.push({
+          id: `bili_dash_${v.id}_${v.codecid || 0}`,
+          quality: qnInfo.label,
+          height: v.height || qnInfo.height,
+          ext: 'mp4',
+          codec: `${codecName(v.codecs, v.codecid)} · Video + Tiếng (Rust FFmpeg)`,
+          videoUrl: url,
+          audioUrl: bestAudioUrl,
+          isDash: true,
+          hasAudio: true,
+          isAudioOnly: false,
+          sizeBytes: estBytes,
+          badge: qnInfo.badge,
+          referer: 'https://www.bilibili.com/',
+        });
+      }
+
       tracks.push({
         id: `bili_audio_${bestAudio.id || 0}`,
-        quality: 'Âm thanh gốc',
+        quality: 'Chỉ âm thanh (Gốc)',
         height: 0,
         ext: 'm4a',
         codec: 'AAC · Chỉ âm thanh',

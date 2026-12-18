@@ -160,34 +160,73 @@ test('Facebook multi-video feed parser separates multiple scrolled videos & fixe
   assert.equal(cleanFbTitle('(2) Facebook'), '');
   assert.equal(cleanFbTitle('(5) Bản thánh ca Tết | Facebook'), 'Bản thánh ca Tết');
 
-  const pad = 'x'.repeat(16000);
-  const feedPayload = `
-    {"video_id":"111111111111","owner":{"name":"Page A"},"message":{"text":"Clip đầu tiên trên bảng tin"},"playable_duration_in_ms":25000,"browser_native_hd_url":"https:\\/\\/video.fbcdn.net\\/v1_hd.mp4"}
-    ${pad}
-    {"video_id":"222222222222","owner":{"name":"Mỏ Hỗn"},"message":{"text":"Bản thánh ca karaoke Tết"},"playable_duration_in_ms":42000,"dash_manifest":"\\u003CRepresentation mimeType=\\"video\\/mp4\\" width=\\"720\\" height=\\"1280\\" FBQualityLabel=\\"720p\\" bandwidth=\\"2400000\\" codecs=\\"avc1\\"\\u003E\\u003CBaseURL\\u003Ehttps:\\/\\/video.fbcdn.net\\/v2_720.mp4\\u003C\\/BaseURL\\u003E\\u003C\\/Representation\\u003E\\u003CRepresentation mimeType=\\"audio\\/mp4\\" bandwidth=\\"128000\\"\\u003E\\u003CBaseURL\\u003Ehttps:\\/\\/video.fbcdn.net\\/v2_a.m4a\\u003C\\/BaseURL\\u003E\\u003C\\/Representation\\u003E"}
-  `;
+  // Realistic adjacent Reels NDJSON (< 500 bytes apart!) — must NEVER mix Video A title with Video B URL!
+  const ndjson = [
+    JSON.stringify({
+      data: {
+        reels: [
+          {
+            node: {
+              id: '1833817237674374',
+              owner: { name: 'The Market Brief' },
+              message: { text: '[Phần 4] Game Theory #20 Mid-Term Examination' },
+              playable_duration_in_ms: 90000,
+              videoDeliveryResponseFragment: {
+                videoDeliveryResponseResult: {
+                  progressive_urls: [
+                    { progressive_url: 'https://video.fbcdn.net/game_theory_hd.mp4', metadata: { quality: 'HD' } },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            node: {
+              id: '999999888888',
+              owner: { name: 'Mỏ Hỗn' },
+              message: { text: 'Highlight Liên Minh 6:40' },
+              playable_duration_in_ms: 400000,
+              dash_manifest:
+                '<Representation mimeType="video/mp4" width="720" height="1280" FBQualityLabel="720p" bandwidth="2400000" codecs="avc1"><BaseURL>https://video.fbcdn.net/lol_720.mp4</BaseURL></Representation><Representation mimeType="audio/mp4" bandwidth="128000"><BaseURL>https://video.fbcdn.net/lol_a.m4a</BaseURL></Representation>',
+            },
+          },
+        ],
+      },
+    }),
+  ].join('\n');
 
-  const res = parseFacebookMultiVideos(feedPayload);
+  const res = parseFacebookMultiVideos(ndjson);
   assert.equal(res.videos.length, 2);
-  assert.equal(res.videos[0].videoId, '111111111111');
-  assert.equal(res.videos[0].title, 'Clip đầu tiên trên bảng tin');
-  assert.equal(res.videos[1].videoId, '222222222222');
+  assert.equal(res.videos[0].videoId, '1833817237674374');
+  assert.equal(res.videos[0].title, '[Phần 4] Game Theory #20 Mid-Term Examination');
+  assert.equal(res.videos[0].tracks[0].videoUrl, 'https://video.fbcdn.net/game_theory_hd.mp4');
+  assert.equal(res.videos[0].tracks[0].isDash, false);
+  assert.equal(res.videos[0].tracks[0].hasAudio, true);
+
+  assert.equal(res.videos[1].videoId, '999999888888');
   assert.equal(res.videos[1].author, 'Mỏ Hỗn');
+  assert.equal(res.videos[1].tracks[0].videoUrl, 'https://video.fbcdn.net/lol_720.mp4');
   assert.equal(res.videos[1].tracks[0].quality, '720p');
-  assert.equal(res.videos[1].tracks[0].badge, 'HD'); // Vertical 720x1280 should be HD, not FHD!
+  assert.equal(res.videos[1].tracks[0].badge, 'HD');
 });
 
 test('Facebook 2025-2026 modern schema (progressive_url + JSON base_url) & fbcdn efg Base64 reconstructor', () => {
-  // 1. Modern JSON base_url & progressive_url without legacy dash_manifest key
-  const modernJson = `
-    {"video_id":"9988776655","owner":{"name":"360 Nhật Bản"},"progressive_urls":[{"progressive_url":"https:\\/\\/video-hkg4.xx.fbcdn.net\\/v\\/t42.1790-2\\/clip_hd.mp4?oh=1","metadata":{"quality":"HD"}}],"representations":[{"base_url":"https:\\/\\/video-hkg4.xx.fbcdn.net\\/v\\/t42.1790-2\\/dash_1080.mp4?oh=2","mime_type":"video\\/mp4","width":1080,"height":1920,"bandwidth":4200000,"codecs":"avc1"},{"base_url":"https:\\/\\/video-hkg4.xx.fbcdn.net\\/v\\/t42.1790-2\\/dash_audio.m4a?oh=3","mime_type":"audio\\/mp4","bandwidth":128000,"codecs":"mp4a"}]}
-  `;
+  const modernJson = JSON.stringify({
+    video_id: '9988776655',
+    owner: { name: '360 Nhật Bản' },
+    progressive_urls: [
+      { progressive_url: 'https://video-hkg4.xx.fbcdn.net/v/t42.1790-2/clip_hd.mp4?oh=1', metadata: { quality: 'HD' } },
+    ],
+    representations: [
+      { base_url: 'https://video-hkg4.xx.fbcdn.net/v/t42.1790-2/dash_1080.mp4?oh=2', mime_type: 'video/mp4', width: 1080, height: 1920, bandwidth: 4200000, codecs: 'avc1' },
+      { base_url: 'https://video-hkg4.xx.fbcdn.net/v/t42.1790-2/dash_audio.m4a?oh=3', mime_type: 'audio/mp4', bandwidth: 128000, codecs: 'mp4a' },
+    ],
+  });
   const parsedModern = parseFacebookMultiVideos(modernJson);
   assert.equal(parsedModern.videos.length, 1);
-  assert.ok(parsedModern.videos[0].tracks.some((t) => t.videoUrl.includes('clip_hd.mp4')));
+  assert.ok(parsedModern.videos[0].tracks.some((t) => t.videoUrl.includes('clip_hd.mp4') && !t.isDash));
   assert.ok(parsedModern.videos[0].tracks.some((t) => t.videoUrl.includes('dash_1080.mp4') && t.audioUrl?.includes('dash_audio.m4a')));
 
-  // 2. Real-time fbcdn.net webRequest stream reconstruction via efg= Base64 + bytestart/byteend stripping
   const efgVid720 = Buffer.from(JSON.stringify({ xpv_asset_id: 555001, vencode_tag: 'dash_v4_gen2_h264_basic_720p' })).toString('base64');
   const efgAud = Buffer.from(JSON.stringify({ xpv_asset_id: 555001, vencode_tag: 'dash_ln_heaac_vbr3_audio' })).toString('base64');
   const efgProg = Buffer.from(JSON.stringify({ xpv_asset_id: 555002, vencode_tag: 'xpv_progressive' })).toString('base64');
@@ -217,26 +256,35 @@ test('Facebook 2025-2026 modern schema (progressive_url + JSON base_url) & fbcdn
   assert.equal(grouped[1].tracks[0].isDash, false);
 });
 
-test('Facebook Reels URL ID extraction & reelId propagation work accurately', () => {
+test('STRICT AUDIO RULE: never emits silent video-only tracks on Facebook or Bilibili', () => {
   assert.equal(
-    extractFbVideoIdFromUrl('https://www.facebook.com/reel/1710536667366838'),
-    '1710536667366838'
+    extractFbVideoIdFromUrl('https://web.facebook.com/reel/1833817237674374'),
+    '1833817237674374'
   );
-  assert.equal(
-    extractFbVideoIdFromUrl('https://www.facebook.com/watch/?v=987654321012'),
-    '987654321012'
-  );
-  const efgReel = Buffer.from(JSON.stringify({ xpv_asset_id: 777001, vencode_tag: 'dash_v4_h264_720p' })).toString('base64');
-  const grouped = groupSniffedFbStreams([
+
+  // 1. Facebook DASH video-only with NO audio representation -> must be dropped!
+  const silentFbJson = JSON.stringify({
+    video_id: '4444444444',
+    dash_manifest:
+      '<Representation mimeType="video/mp4" width="720" height="1280" FBQualityLabel="720p"><BaseURL>https://video.fbcdn.net/silent.mp4</BaseURL></Representation>',
+  });
+  assert.equal(parseFacebookMultiVideos(silentFbJson).videos.length, 0);
+
+  // 2. Network-sniffed fbcdn video-only DASH without audio -> must be dropped!
+  const efgSilent = Buffer.from(JSON.stringify({ xpv_asset_id: 777001, vencode_tag: 'dash_v4_h264_720p' })).toString('base64');
+  const silentGrouped = groupSniffedFbStreams([
     {
-      url: `https://video.xx.fbcdn.net/v/t42/reel.mp4?efg=${encodeURIComponent(efgReel)}`,
+      url: `https://video.xx.fbcdn.net/v/t42/silent.mp4?efg=${encodeURIComponent(efgSilent)}`,
       contentType: 'video/mp4',
       totalBytes: 4200000,
-      reelId: '1710536667366838',
       timestamp: 5000,
     },
   ]);
-  assert.equal(grouped.length, 1);
-  assert.equal(grouped[0].reelId, '1710536667366838');
-  assert.equal(grouped[0].videoId, '1710536667366838');
+  assert.equal(silentGrouped.length, 0);
+
+  // 3. Bilibili DASH video-only without audio -> must be dropped!
+  const silentBili = parseBilibiliData({
+    data: { dash: { duration: 60, video: [{ id: 80, height: 1080, baseUrl: 'https://upos.bilivideo.com/v.m4s' }], audio: [] } },
+  }, {});
+  assert.equal(silentBili.tracks.length, 0);
 });

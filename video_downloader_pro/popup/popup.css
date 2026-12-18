@@ -794,6 +794,17 @@ body {
   color: #ffffff;
 }
 
+.dash-hint {
+  font-size: 11px;
+  color: var(--grey-700);
+  background: var(--surface);
+  border-left: 3px solid var(--primary-500);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  line-height: 1.45;
+  box-shadow: var(--shadow-1);
+}
+
 /* Tab 2: Facebook Private 1-Click Auto-Fetch */
 .fb-auto-card {
   background: var(--surface);

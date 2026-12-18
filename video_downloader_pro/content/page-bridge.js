@@ -148,13 +148,13 @@
     };
   }
 
-  // 3. Facebook (inline scripts + Performance API resource history so even pre-opened tabs work without F5!)
+  // 3. Facebook (preserve <script type="application/json"> tags intact so JSON-tree parser NEVER mixes adjacent videos!)
   if (host.includes('facebook.com') || host.includes('fb.watch') || host.includes('fb.com')) {
     const chunks = [];
     let totalLen = 0;
-    const MAX_LEN = 1_800_000;
+    const MAX_LEN = 2_400_000;
 
-    for (const s of document.querySelectorAll('script[type="application/json"], script')) {
+    for (const s of document.querySelectorAll('script[type="application/json"]')) {
       const txt = s.textContent || '';
       if (
         txt.includes('browser_native_') ||
@@ -162,18 +162,18 @@
         txt.includes('progressive_url') ||
         txt.includes('dash_manifest') ||
         txt.includes('manifest_xml') ||
-        txt.includes('BaseURL') ||
-        txt.includes('"base_url"')
+        txt.includes('BaseURL')
       ) {
-        if (totalLen + txt.length <= MAX_LEN) {
-          chunks.push(txt);
-          totalLen += txt.length;
+        const wrapped = `<script type="application/json">${txt}</script>`;
+        if (totalLen + wrapped.length <= MAX_LEN) {
+          chunks.push(wrapped);
+          totalLen += wrapped.length;
         }
       }
     }
     result.facebookRaw = chunks.join('\n');
 
-    // Also pull all fbcdn.net video/audio network fetches recorded by browser Performance API!
+    // Also pull all fbcdn.net video/audio network fetches recorded by browser Performance API
     try {
       const perfEntries = performance.getEntriesByType('resource') || [];
       const fbUrls = [];

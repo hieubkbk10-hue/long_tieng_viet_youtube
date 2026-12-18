@@ -1,7 +1,7 @@
 /**
  * StreamVault Pro — Live Scroll Video Interceptor (MAIN world, document_start)
- * Passively watches Facebook GraphQL (2024–2026 schemas: progressive_url, base_url,
- * videoDelivery, dash_manifest, manifest_xml, BaseURL), TikTok feed APIs & React Fiber.
+ * Uses EXACT JSON-tree walking on Facebook GraphQL NDJSON & `<script type="application/json">`
+ * so adjacent Reels/Feed posts can NEVER cross-contaminate title, thumbnail, or video URL!
  * Zero page reload (F5) required. Never alters page behavior or bypasses CAPTCHAs.
  */
 (() => {
@@ -39,24 +39,11 @@
       .trim();
   }
 
-function extractVideoIdFromUrl(rawUrl = '') {
-  const m = String(rawUrl).match(/\/(?:reel|reels|videos)\/(?:[^/?#]+\/)?(\d{8,22})|[?&]v=(\d{8,22})/i);
-  return m ? (m[1] || m[2]) : '';
-}
+  function extractVideoIdFromUrl(rawUrl = '') {
+    const m = String(rawUrl).match(/\/(?:reel|reels|videos)\/(?:[^/?#]+\/)?(\d{8,22})|[?&]v=(\d{8,22})/i);
+    return m ? (m[1] || m[2]) : '';
+  }
 
-function extractVideoIdFromChunk(chunk = '') {
-  // Prefer explicit video_id / Video typename id over generic page/user "id"
-  const m1 = chunk.match(/"video_id"\s*:\s*"?(\d{8,22})"?/);
-  if (m1) return m1[1];
-  const m2 = chunk.match(/"__typename"\s*:\s*"Video"[^}]{0,240}"id"\s*:\s*"(\d{8,22})"/);
-  if (m2) return m2[1];
-  const m3 = chunk.match(/"id"\s*:\s*"(\d{10,22})"[^}]{0,160}"__typename"\s*:\s*"Video"/);
-  if (m3) return m3[1];
-  const m4 = chunk.match(/"video"\s*:\s*\{\s*"id"\s*:\s*"(\d{8,22})"/);
-  if (m4) return m4[1];
-  const m5 = chunk.match(/"id"\s*:\s*"(\d{12,22})"/);
-  return m5 ? m5[1] : '';
-}
   function scheduleNotify() {
     clearTimeout(notifyTimer);
     notifyTimer = setTimeout(() => {
@@ -74,6 +61,7 @@ function extractVideoIdFromChunk(chunk = '') {
         rec.sdUrl ||
         rec.playableSdUrl ||
         rec.dashManifest ||
+        (rec.dashManifests && rec.dashManifests.length > 0) ||
         (rec.progressiveUrls && rec.progressiveUrls.length > 0) ||
         (rec.directUrls && rec.directUrls.length > 0)
     );
@@ -94,6 +82,14 @@ function extractVideoIdFromChunk(chunk = '') {
     if (!key) return;
 
     const prev = cache.get(key) || {};
+    const mergedManifests = Array.from(
+      new Set([
+        ...(prev.dashManifests || []),
+        ...(rec.dashManifests || []),
+        ...(rec.dashManifest ? [rec.dashManifest] : []),
+      ])
+    );
+
     const merged = {
       videoId: rec.videoId || prev.videoId || key,
       platform: rec.platform || prev.platform || 'facebook',
@@ -106,10 +102,11 @@ function extractVideoIdFromChunk(chunk = '') {
       sdUrl: rec.sdUrl || prev.sdUrl || '',
       playableSdUrl: rec.playableSdUrl || prev.playableSdUrl || '',
       progressiveUrls:
-        (rec.progressiveUrls && rec.progressiveUrls.length > 0)
+        rec.progressiveUrls && rec.progressiveUrls.length > 0
           ? rec.progressiveUrls
           : prev.progressiveUrls || [],
       dashManifest: rec.dashManifest || prev.dashManifest || '',
+      dashManifests: mergedManifests,
       directUrls: rec.directUrls || prev.directUrls || [],
       capturedAt: Date.now(),
     };
@@ -123,112 +120,186 @@ function extractVideoIdFromChunk(chunk = '') {
     scheduleNotify();
   }
 
+  /**
+   * Exact JSON-tree walker for Facebook GraphQL NDJSON & inline `<script type="application/json">`.
+   * Guarantees every video's ID, streams, title, author & thumbnail come from ITS OWN node tree!
+   */
+  function walkFacebookJsonTree(root) {
+    if (!root || typeof root !== 'object') return;
+    const visited = new Set();
+
+    function walk(node, ctx, depth) {
+      if (!node || typeof node !== 'object' || depth > 42 || visited.has(node)) return;
+      visited.add(node);
+
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i++) walk(node[i], ctx, depth + 1);
+        return;
+      }
+
+      let nextCtx = ctx;
+      const msgText =
+        (typeof node.message?.text === 'string' && node.message.text) ||
+        (typeof node.savable_description?.text === 'string' && node.savable_description.text) ||
+        (typeof node.title?.text === 'string' && node.title.text) ||
+        (typeof node.creation_story?.message?.text === 'string' && node.creation_story.message.text) ||
+        '';
+      const actorName =
+        (typeof node.owner?.name === 'string' && node.owner.name) ||
+        (Array.isArray(node.actors) && typeof node.actors[0]?.name === 'string' && node.actors[0].name) ||
+        (typeof node.short_form_video_context?.video_owner?.name === 'string' && node.short_form_video_context.video_owner.name) ||
+        '';
+      const thumbUri =
+        (typeof node.preferred_thumbnail?.image?.uri === 'string' && node.preferred_thumbnail.image.uri) ||
+        (typeof node.preferred_thumbnail?.uri === 'string' && node.preferred_thumbnail.uri) ||
+        (typeof node.thumbnailImage?.uri === 'string' && node.thumbnailImage.uri) ||
+        (typeof node.first_frame_thumbnail === 'string' && node.first_frame_thumbnail) ||
+        '';
+
+      if (msgText || actorName || thumbUri) {
+        nextCtx = {
+          title: msgText ? decodeText(msgText) : ctx.title || '',
+          author: actorName ? decodeText(actorName) : ctx.author || '',
+          thumbnail: thumbUri ? unescapeUrl(thumbUri) : ctx.thumbnail || '',
+        };
+      }
+
+      const legacy = node.videoDeliveryLegacyFields || node;
+      const deliveryResult =
+        node.videoDeliveryResponseFragment?.videoDeliveryResponseResult ||
+        node.videoDeliveryResponseResult ||
+        null;
+
+      const hdUrl = unescapeUrl(legacy.browser_native_hd_url || node.browser_native_hd_url || '');
+      const playableHdUrl = unescapeUrl(legacy.playable_url_quality_hd || node.playable_url_quality_hd || node.hd_src || '');
+      const sdUrl = unescapeUrl(legacy.browser_native_sd_url || node.browser_native_sd_url || '');
+      const playableSdUrl = unescapeUrl(legacy.playable_url || node.playable_url || node.sd_src || '');
+
+      const progressiveUrls = [];
+      const rawProg = deliveryResult?.progressive_urls || node.progressive_urls;
+      if (Array.isArray(rawProg)) {
+        for (const p of rawProg) {
+          const u = unescapeUrl(p?.progressive_url || p?.url || '');
+          if (!u) continue;
+          const isHd = String(p?.metadata?.quality || '').toUpperCase() === 'HD';
+          progressiveUrls.push({
+            url: u,
+            quality: isHd ? 'HD · Video + Tiếng' : 'SD · Video + Tiếng',
+            height: isHd ? 720 : 480,
+            badge: isHd ? 'HD' : 'SD',
+          });
+        }
+      }
+
+      const dashManifests = [];
+      for (const mf of [
+        legacy.dash_manifest_xml_string,
+        node.dash_manifest_xml_string,
+        node.dash_manifest,
+        node.manifest_xml,
+      ]) {
+        if (typeof mf === 'string' && mf.includes('BaseURL')) dashManifests.push(mf);
+      }
+      const rawDash = deliveryResult?.dash_manifests || node.dash_manifests;
+      if (Array.isArray(rawDash)) {
+        for (const dm of rawDash) {
+          if (typeof dm?.manifest_xml === 'string' && dm.manifest_xml.includes('BaseURL')) {
+            dashManifests.push(dm.manifest_xml);
+          }
+        }
+      }
+
+      const hasOwnStreams = Boolean(
+        hdUrl || playableHdUrl || sdUrl || playableSdUrl || progressiveUrls.length > 0 || dashManifests.length > 0
+      );
+
+      if (hasOwnStreams) {
+        const vidId = String(
+          node.video_id ||
+            node.videoId ||
+            node.videoID ||
+            (typeof node.id === 'string' && /^\d{8,22}$/.test(node.id) ? node.id : '') ||
+            (typeof node.legacy_id === 'string' && /^\d{8,22}$/.test(node.legacy_id) ? node.legacy_id : '') ||
+            ''
+        );
+        const duration =
+          typeof node.playable_duration_in_ms === 'number'
+            ? Math.round(node.playable_duration_in_ms / 1000)
+            : typeof node.length_in_second === 'number'
+              ? Math.round(node.length_in_second)
+              : 0;
+
+        upsertVideo({
+          videoId: vidId,
+          platform: 'facebook',
+          title: nextCtx.title,
+          author: nextCtx.author,
+          thumbnail: nextCtx.thumbnail,
+          duration,
+          hdUrl,
+          playableHdUrl,
+          sdUrl,
+          playableSdUrl,
+          progressiveUrls,
+          dashManifests,
+        });
+
+        for (const [k, v] of Object.entries(node)) {
+          if (
+            k === 'videoDeliveryResponseFragment' ||
+            k === 'videoDeliveryResponseResult' ||
+            k === 'videoDeliveryLegacyFields' ||
+            k === 'progressive_urls' ||
+            k === 'dash_manifests'
+          ) {
+            continue;
+          }
+          if (v && typeof v === 'object') walk(v, nextCtx, depth + 1);
+        }
+        return;
+      }
+
+      for (const v of Object.values(node)) {
+        if (v && typeof v === 'object') walk(v, nextCtx, depth + 1);
+      }
+    }
+
+    walk(root, {}, 0);
+  }
+
   function extractFacebookFromText(text) {
-    if (!text || text.length < 80) return;
+    if (!text || text.length < 60) return;
     if (
+      !text.includes('progressive_url') &&
       !text.includes('browser_native_') &&
       !text.includes('playable_url') &&
-      !text.includes('progressive_url') &&
       !text.includes('dash_manifest') &&
       !text.includes('manifest_xml') &&
-      !text.includes('BaseURL') &&
-      !text.includes('"base_url"')
+      !text.includes('BaseURL')
     ) {
       return;
     }
 
-    const anchorRe =
-      /(?:"(?:browser_native_hd_url|browser_native_sd_url|playable_url_quality_hd|playable_url|progressive_url|dash_manifest|dash_manifest_xml_string|manifest_xml|base_url)"\s*:\s*"|<BaseURL|\\u003CBaseURL)/gi;
-    const positions = [];
-    let m;
-    while ((m = anchorRe.exec(text)) !== null) {
-      positions.push(m.index);
-      if (positions.length > 350) break;
-    }
-    if (positions.length === 0) return;
-
-    const clusters = [];
-    for (const pos of positions) {
-      const last = clusters[clusters.length - 1];
-      if (last && pos - last.end < 16000) {
-        last.end = pos;
-      } else {
-        clusters.push({ start: pos, end: pos });
+    // Facebook GraphQL returns NDJSON (one valid JSON object per line, sometimes prefixed with `for (;;);`)
+    const cleaned = text.replace(/^\s*for\s*\(\s*;\s*;\s*\)\s*;\s*/, '');
+    const lines = cleaned.split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) continue;
+      if (
+        !trimmed.includes('progressive_url') &&
+        !trimmed.includes('browser_native_') &&
+        !trimmed.includes('playable_url') &&
+        !trimmed.includes('dash_manifest') &&
+        !trimmed.includes('manifest_xml') &&
+        !trimmed.includes('BaseURL')
+      ) {
+        continue;
       }
-    }
-
-    for (const c of clusters) {
-      const chunk = text.slice(Math.max(0, c.start - 4500), Math.min(text.length, c.end + 20000));
-      const videoId = extractVideoIdFromChunk(chunk);
-      const hdUrl = unescapeUrl((chunk.match(/"browser_native_hd_url"\s*:\s*"([^"]+)"/) || [])[1] || '');
-      const playableHdUrl = unescapeUrl(
-        (chunk.match(/"playable_url_quality_hd"\s*:\s*"([^"]+)"/) || [])[1] ||
-          (chunk.match(/"hd_src"\s*:\s*"([^"]+)"/) || [])[1] ||
-          ''
-      );
-      const sdUrl = unescapeUrl((chunk.match(/"browser_native_sd_url"\s*:\s*"([^"]+)"/) || [])[1] || '');
-      const playableSdUrl = unescapeUrl(
-        (chunk.match(/"playable_url"\s*:\s*"([^"]+)"/) || [])[1] ||
-          (chunk.match(/"sd_src"\s*:\s*"([^"]+)"/) || [])[1] ||
-          ''
-      );
-
-      const progressiveUrls = [];
-      const progRe = /"progressive_url"\s*:\s*"([^"]+)"/g;
-      let pm;
-      while ((pm = progRe.exec(chunk)) !== null) {
-        const u = unescapeUrl(pm[1]);
-        if (!u) continue;
-        const after = chunk.slice(pm.index, pm.index + 260);
-        const isHd = /"quality"\s*:\s*"HD"/i.test(after);
-        progressiveUrls.push({
-          url: u,
-          quality: isHd ? 'HD (Gốc)' : 'SD (Tiết kiệm)',
-          height: isHd ? 720 : 480,
-          badge: isHd ? 'HD' : 'SD',
-        });
-      }
-
-      const hasDashData =
-        chunk.includes('BaseURL') ||
-        chunk.includes('"base_url"') ||
-        chunk.includes('dash_manifest') ||
-        chunk.includes('manifest_xml');
-
-      const durMs = (chunk.match(/"playable_duration_in_ms"\s*:\s*(\d+)/) || [])[1];
-      const duration = durMs ? Math.round(parseInt(durMs, 10) / 1000) : 0;
-
-      const thumbM =
-        chunk.match(/"preferred_thumbnail"\s*:\s*\{[^}]*"uri"\s*:\s*"([^"]+)"/i) ||
-        chunk.match(/"thumbnailImage"\s*:\s*\{[^}]*"uri"\s*:\s*"([^"]+)"/i);
-      const thumbnail = unescapeUrl((thumbM && thumbM[1]) || '');
-
-      const ownerM =
-        chunk.match(/"owner"\s*:\s*\{[^}]*"name"\s*:\s*"([^"]{2,80})"/i) ||
-        chunk.match(/"actors"\s*:\s*\[\s*\{[^}]*"name"\s*:\s*"([^"]{2,80})"/i);
-      const author = decodeText((ownerM && ownerM[1]) || '');
-
-      const titleM =
-        chunk.match(/"message"\s*:\s*\{\s*"text"\s*:\s*"([^"]{3,180})"/) ||
-        chunk.match(/"savable_description"\s*:\s*\{\s*"text"\s*:\s*"([^"]{3,180})"/) ||
-        chunk.match(/"title"\s*:\s*\{\s*"text"\s*:\s*"([^"]{3,140})"/) ||
-        chunk.match(/"name"\s*:\s*"([^"]{4,120})"/);
-      const title = decodeText((titleM && titleM[1]) || '');
-
-      upsertVideo({
-        videoId,
-        platform: 'facebook',
-        title,
-        author,
-        thumbnail,
-        duration,
-        hdUrl,
-        playableHdUrl,
-        sdUrl,
-        playableSdUrl,
-        progressiveUrls,
-        dashManifest: hasDashData ? chunk : '',
-      });
+      try {
+        const parsed = JSON.parse(trimmed);
+        walkFacebookJsonTree(parsed);
+      } catch {}
     }
   }
 
@@ -252,13 +323,13 @@ function extractVideoIdFromChunk(chunk = '') {
               url: u,
               height: Number(br.PlayAddr?.Height || v.height || 1080),
               sizeBytes: Number(br.PlayAddr?.DataSize || 0),
-              codec: br.CodecType === 'h265_hvc1' ? 'HEVC · Không logo' : 'H.264 · Không logo',
+              codec: br.CodecType === 'h265_hvc1' ? 'HEVC · Có sẵn âm thanh' : 'H.264 · Có sẵn âm thanh',
             });
           }
         }
       }
       if (typeof v.playAddr === 'string' && v.playAddr.startsWith('http')) {
-        urls.push({ url: v.playAddr, height: Number(v.height || 1080), sizeBytes: 0, codec: 'MP4 · Gốc' });
+        urls.push({ url: v.playAddr, height: Number(v.height || 1080), sizeBytes: 0, codec: 'MP4 · Có sẵn âm thanh' });
       }
       if (urls.length === 0) continue;
       upsertVideo({
@@ -287,7 +358,6 @@ function extractVideoIdFromChunk(chunk = '') {
     } catch {}
   }
 
-  // 1. Tap window.fetch
   if (isFb || isTt) {
     const origFetch = window.fetch;
     if (typeof origFetch === 'function') {
@@ -315,7 +385,6 @@ function extractVideoIdFromChunk(chunk = '') {
       };
     }
 
-    // 2. Tap XMLHttpRequest
     const origOpen = XMLHttpRequest.prototype.open;
     const origSend = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.open = function (method, url, ...rest) {
@@ -340,7 +409,7 @@ function extractVideoIdFromChunk(chunk = '') {
     };
   }
 
-  // 3. React Fiber Inspector (deeply inspects mounted <video> elements)
+  // Deep React Fiber Inspector (reads exact videoId & delivery props from mounted <video>)
   function extractFromReactFiber(el) {
     const fiberKey = Object.keys(el).find(
       (k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$')
@@ -355,7 +424,7 @@ function extractVideoIdFromChunk(chunk = '') {
       sdUrl: '',
       playableSdUrl: '',
       progressiveUrls: [],
-      dashManifest: '',
+      dashManifests: [],
       thumbnail: '',
       title: '',
       author: '',
@@ -388,26 +457,19 @@ function extractVideoIdFromChunk(chunk = '') {
           const isHd = String(obj.metadata?.quality || '').toUpperCase() === 'HD';
           found.progressiveUrls.push({
             url: u,
-            quality: isHd ? 'HD (Gốc)' : 'SD (Tiết kiệm)',
+            quality: isHd ? 'HD · Video + Tiếng' : 'SD · Video + Tiếng',
             height: isHd ? 720 : 480,
             badge: isHd ? 'HD' : 'SD',
           });
         }
       }
-      if (!found.dashManifest && typeof obj.dash_manifest === 'string' && obj.dash_manifest.includes('BaseURL')) {
-        found.dashManifest = obj.dash_manifest;
+      for (const mf of [obj.dash_manifest, obj.dashManifest, obj.dash_manifest_xml_string, obj.manifest_xml]) {
+        if (typeof mf === 'string' && mf.includes('BaseURL') && !found.dashManifests.includes(mf)) {
+          found.dashManifests.push(mf);
+        }
       }
-      if (!found.dashManifest && typeof obj.dashManifest === 'string' && obj.dashManifest.includes('BaseURL')) {
-        found.dashManifest = obj.dashManifest;
-      }
-      if (!found.dashManifest && typeof obj.dash_manifest_xml_string === 'string') {
-        found.dashManifest = obj.dash_manifest_xml_string;
-      }
-      if (!found.dashManifest && typeof obj.manifest_xml === 'string' && obj.manifest_xml.includes('BaseURL')) {
-        found.dashManifest = obj.manifest_xml;
-      }
-      if (!found.thumbnail && obj.preferred_thumbnail?.uri) {
-        found.thumbnail = unescapeUrl(obj.preferred_thumbnail.uri);
+      if (!found.thumbnail && (obj.preferred_thumbnail?.image?.uri || obj.preferred_thumbnail?.uri)) {
+        found.thumbnail = unescapeUrl(obj.preferred_thumbnail?.image?.uri || obj.preferred_thumbnail?.uri);
       }
       if (!found.author && obj.owner?.name) {
         found.author = decodeText(obj.owner.name);
@@ -425,18 +487,19 @@ function extractVideoIdFromChunk(chunk = '') {
         'video',
         'videoData',
         'videoPlayer',
+        'videoDeliveryResponseFragment',
+        'videoDeliveryResponseResult',
+        'videoDeliveryLegacyFields',
         'implementations',
         'progressive_urls',
+        'dash_manifests',
         'media',
         'attachment',
         'story',
         'playableVideo',
         'videoPlayerProps',
-        'playerOrigin',
         'metadata',
         'source',
-        'representation',
-        'content',
       ];
       for (const k of subKeys) {
         const val = obj[k];
@@ -455,7 +518,6 @@ function extractVideoIdFromChunk(chunk = '') {
       if (node.pendingProps && node.pendingProps !== node.memoizedProps) {
         inspectObj(node.pendingProps, 0);
       }
-      // Also inspect React Hooks memoizedState (CometVideoPlayer stores videoData/implementations in hooks!)
       let st = node.memoizedState;
       let hookSteps = 0;
       while (st && hookSteps < 14) {
@@ -497,7 +559,7 @@ function extractVideoIdFromChunk(chunk = '') {
     let domTitle = '';
     let domAuthor = '';
     let domThumb = videoEl.poster || '';
-    let linkVideoId = (isReelPage && (isPlaying || isVisible)) ? urlVideoId : '';
+    let linkVideoId = isReelPage && (isPlaying || isVisible) ? urlVideoId : '';
 
     if (card) {
       if (!linkVideoId) {
@@ -513,7 +575,7 @@ function extractVideoIdFromChunk(chunk = '') {
 
       const authorEl = card.querySelector('h2 a, h3 a, h4 a, strong a, a[role="link"] strong');
       if (authorEl?.textContent?.trim()) {
-        domAuthor = authorEl.textContent.trim().replace(/\s*·\s*Theo dõi.*/i, '').slice(0, 60);
+        domAuthor = authorEl.textContent.trim().replace(/\s*·\s*(Theo dõi|Đăng ký).*/i, '').slice(0, 60);
       }
 
       const msgEl =
@@ -524,7 +586,7 @@ function extractVideoIdFromChunk(chunk = '') {
           return (
             t.length >= 6 &&
             t.length <= 240 &&
-            !/^(Theo dõi|Nội dung AI|Xem thêm|Thích|Bình luận|Chia sẻ|Dành cho bạn|Đang theo dõi|Trang cá nhân)$/i.test(t) &&
+            !/^(Theo dõi|Đăng ký|Nội dung AI|Xem thêm|Thích|Bình luận|Chia sẻ|Dành cho bạn|Đang theo dõi|Trang cá nhân)$/i.test(t) &&
             t !== domAuthor
           );
         });
@@ -571,7 +633,7 @@ function extractVideoIdFromChunk(chunk = '') {
       const fiber = isFb ? extractFromReactFiber(v) : null;
       const vidId = fiber?.videoId || ctx.linkVideoId || '';
 
-      if (fiber) {
+      if (fiber && vidId) {
         upsertVideo({
           videoId: vidId,
           platform: 'facebook',
@@ -584,7 +646,7 @@ function extractVideoIdFromChunk(chunk = '') {
           sdUrl: fiber.sdUrl,
           playableSdUrl: fiber.playableSdUrl,
           progressiveUrls: fiber.progressiveUrls,
-          dashManifest: fiber.dashManifest,
+          dashManifests: fiber.dashManifests,
         });
       }
 
@@ -602,21 +664,23 @@ function extractVideoIdFromChunk(chunk = '') {
       });
     }
 
+    const urlVideoId = extractVideoIdFromUrl(location.href);
     const items = Array.from(cache.values()).reverse().map((rec) => {
       const matchDom = mountedVideos.find(
-        (mv) =>
-          (mv.videoId && rec.videoId && mv.videoId === rec.videoId) ||
-          (mv.duration > 0 && rec.duration > 0 && Math.abs(mv.duration - rec.duration) <= 1 && mv.isVisible)
+        (mv) => mv.videoId && rec.videoId && mv.videoId === rec.videoId
       );
+      const matchesCurrentUrl = Boolean(urlVideoId && rec.videoId === urlVideoId);
       return {
         ...rec,
-        isVisible: Boolean(matchDom?.isVisible),
-        isPlaying: Boolean(matchDom?.isPlaying),
-        centerDist: matchDom ? matchDom.centerDist : 99999,
+        matchesCurrentUrl,
+        isVisible: Boolean(matchDom?.isVisible || matchesCurrentUrl),
+        isPlaying: Boolean(matchDom?.isPlaying || matchesCurrentUrl),
+        centerDist: matchDom ? matchDom.centerDist : matchesCurrentUrl ? 0 : 99999,
       };
     });
 
     items.sort((a, b) => {
+      if (a.matchesCurrentUrl !== b.matchesCurrentUrl) return a.matchesCurrentUrl ? -1 : 1;
       if (a.isPlaying !== b.isPlaying) return a.isPlaying ? -1 : 1;
       if (a.isVisible !== b.isVisible) return a.isVisible ? -1 : 1;
       if (a.isVisible && b.isVisible && a.centerDist !== b.centerDist) {
@@ -634,16 +698,19 @@ function extractVideoIdFromChunk(chunk = '') {
   if (isFb) {
     const seedInitialScripts = () => {
       try {
-        for (const s of document.querySelectorAll('script[type="application/json"], script')) {
+        for (const s of document.querySelectorAll('script[type="application/json"]')) {
           const txt = s.textContent || '';
           if (
-            txt.includes('browser_native_') ||
             txt.includes('progressive_url') ||
+            txt.includes('browser_native_') ||
+            txt.includes('playable_url') ||
             txt.includes('dash_manifest') ||
             txt.includes('manifest_xml') ||
             txt.includes('BaseURL')
           ) {
-            extractFacebookFromText(txt);
+            try {
+              walkFacebookJsonTree(JSON.parse(txt));
+            } catch {}
           }
         }
       } catch {}

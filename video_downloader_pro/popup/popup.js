@@ -58,6 +58,8 @@ async function refreshEngineHealth() {
     state.engine = { online: false, ffmpeg: false, ytdlp: false, downloadDir: '', activeTasks: 0 };
   }
   renderEngineStatus();
+  if (state.scan) renderDetectedVideo();
+  if (state.fbPrivateScan) renderFbPrivateResult(state.fbPrivateScan, { silent: true });
   updatePrimaryCtaLabel();
   if (state.activeTab === 'downloads') {
     await refreshTasks();
@@ -147,9 +149,10 @@ function getActiveVideo() {
 
 function updateFooterVisibility() {
   const activeVid = getActiveVideo();
+  const { playable } = partitionPlayableTracks(activeVid?.tracks || []);
   const showFooter =
     state.activeTab === 'detect' &&
-    Boolean(activeVid?.tracks?.length > 0);
+    playable.length > 0;
   $('action-footer').classList.toggle('hidden', !showFooter);
 }
 
@@ -210,16 +213,42 @@ async function scanActiveTab() {
   }
 }
 
+function canMuxDash() {
+  return Boolean(state.engine.online && state.engine.ffmpeg);
+}
+
+/**
+ * Splits tracks into playable-now (guaranteed Video+Audio or Audio-only) vs hidden DASH tracks
+ * that require Rust Turbo Engine + FFmpeg to merge audio (never expose silent video-only tracks!).
+ */
+function partitionPlayableTracks(rawTracks = []) {
+  const muxReady = canMuxDash();
+  const playable = [];
+  let hiddenDashCount = 0;
+
+  for (const t of rawTracks) {
+    if (!t) continue;
+    if (!t.isAudioOnly && !t.hasAudio) continue;
+    if (t.isDash && !muxReady) {
+      hiddenDashCount += 1;
+      continue;
+    }
+    playable.push(t);
+  }
+
+  return { playable, hiddenDashCount };
+}
+
 function getFilteredTracks() {
-  const tracks = getActiveVideo()?.tracks || [];
-  if (state.trackFilter === 'audio') return tracks.filter((t) => t.isAudioOnly);
-  if (state.trackFilter === 'video') return tracks.filter((t) => !t.isAudioOnly);
-  return tracks;
+  const { playable } = partitionPlayableTracks(getActiveVideo()?.tracks || []);
+  if (state.trackFilter === 'audio') return playable.filter((t) => t.isAudioOnly);
+  if (state.trackFilter === 'video') return playable.filter((t) => !t.isAudioOnly);
+  return playable;
 }
 
 function getSelectedTrack() {
-  const tracks = getActiveVideo()?.tracks || [];
-  return tracks.find((t) => t.id === state.selectedTrackId) || tracks[0] || null;
+  const { playable } = partitionPlayableTracks(getActiveVideo()?.tracks || []);
+  return playable.find((t) => t.id === state.selectedTrackId) || playable[0] || null;
 }
 
 function renderVideoPicker() {
@@ -304,8 +333,13 @@ function renderDetectedVideo() {
   badge.className = `plat-pill ${plat.badgeClass}`;
   badge.textContent = plat.label;
 
-  $('track-count').textContent = `${(data.tracks || []).length} luồng`;
+  const { playable, hiddenDashCount } = partitionPlayableTracks(data.tracks || []);
+  $('track-count').textContent = `${playable.length} luồng có tiếng`;
   $('video-title').textContent = data.title || 'Video chưa có tiêu đề';
+
+  if (playable.length > 0 && !playable.some((t) => t.id === state.selectedTrackId)) {
+    state.selectedTrackId = playable[0].id;
+  }
 
   const authorEl = $('video-author');
   if (data.author) {
@@ -348,6 +382,7 @@ function renderDetectedVideo() {
 
   renderTrackList($('track-list'), getFilteredTracks(), {
     selectable: true,
+    hiddenDashCount,
     onSelect: (track) => {
       state.selectedTrackId = track.id;
       renderDetectedVideo();
@@ -356,17 +391,20 @@ function renderDetectedVideo() {
   });
 
   $('detect-result').classList.remove('hidden');
+  updateFooterVisibility();
   updatePrimaryCtaLabel();
 }
 
-function renderTrackList(container, tracks, { selectable, onSelect, onQuickDownload }) {
+function renderTrackList(container, tracks, { selectable, hiddenDashCount = 0, onSelect, onQuickDownload }) {
   container.replaceChildren();
 
   if (!tracks || tracks.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'state-sub';
-    empty.style.padding = '12px 4px';
-    empty.textContent = 'Không có luồng nào khớp bộ lọc này.';
+    const empty = document.createElement('div');
+    empty.className = 'dash-hint';
+    empty.textContent =
+      hiddenDashCount > 0
+        ? `Video này có ${hiddenDashCount} bản chất lượng cao tách rời hình & tiếng. Hãy mở Rust Engine (start-engine.bat) để tự ghép FFmpeg có đầy đủ âm thanh.`
+        : 'Không có luồng có âm thanh nào khớp bộ lọc này.';
     container.appendChild(empty);
     return;
   }
@@ -441,6 +479,13 @@ function renderTrackList(container, tracks, { selectable, onSelect, onQuickDownl
 
     container.appendChild(row);
   }
+
+  if (hiddenDashCount > 0) {
+    const hint = document.createElement('div');
+    hint.className = 'dash-hint';
+    hint.textContent = `Đã ẩn ${hiddenDashCount} bản HD tách riêng hình/tiếng — bật Rust Engine (start-engine.bat) để tải kèm âm thanh bằng FFmpeg.`;
+    container.appendChild(hint);
+  }
 }
 
 function updatePrimaryCtaLabel() {
@@ -501,7 +546,7 @@ async function triggerDownload(track, sourceMeta) {
    Tab 2: Facebook Private 1-Click Auto-Fetch (Rust / Browser Session)
    ========================================================================== */
 
-function renderFbPrivateResult(res) {
+function renderFbPrivateResult(res, { silent = false } = {}) {
   const notice = $('fb-private-notice');
   const resultsEl = $('fb-private-results');
   state.fbPrivateScan = res;
@@ -513,22 +558,27 @@ function renderFbPrivateResult(res) {
     return;
   }
 
-  if (!res.tracks || res.tracks.length === 0) {
+  const { playable, hiddenDashCount } = partitionPlayableTracks(res.tracks || []);
+
+  if (playable.length === 0 && hiddenDashCount === 0) {
     notice.textContent =
       'Không thấy luồng video công khai/riêng tư trong link này. Hãy đảm bảo bạn đã đăng nhập tài khoản có quyền xem bài viết đó.';
     notice.classList.remove('hidden');
     return;
   }
 
-  renderTrackList(resultsEl, res.tracks, {
+  renderTrackList(resultsEl, playable, {
     selectable: false,
+    hiddenDashCount,
     onSelect: () => {},
     onQuickDownload: (track) => triggerDownload(track, state.fbPrivateScan),
   });
   resultsEl.classList.remove('hidden');
 
-  const via = res.fetchedVia === 'rust' ? 'Rust Turbo' : 'phiên trình duyệt';
-  showToast(`Tìm thấy ${res.tracks.length} luồng qua ${via}!`);
+  if (!silent) {
+    const via = res.fetchedVia === 'rust' ? 'Rust Turbo' : 'phiên trình duyệt';
+    showToast(`Tìm thấy ${playable.length} luồng có tiếng qua ${via}!`);
+  }
 }
 
 async function handleFetchFbPrivateUrl(overrideUrl) {

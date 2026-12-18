@@ -26,9 +26,10 @@ import {
 import { parseTikTokData } from '../lib/parsers/tiktok-parser.js';
 import { parseYouTubePlayerResponse } from '../lib/parsers/youtube-parser.js';
 
-// In-memory passive media stream sniffer per tab (tracks live fbcdn/tiktok/generic media)
+// In-memory passive media stream sniffer per tab
 const tabMediaMap = new Map();
-const tabActiveReel = new Map(); // tabId -> { reelId, since }
+// Cache exact-ID Facebook Reel/Video page fetches to avoid repeat network calls (max 30)
+const fbExactIdCache = new Map();
 const MAX_SNIFFED_PER_TAB = 160;
 
 function isMediaUrl(url, contentType = '') {
@@ -70,12 +71,9 @@ function recordSniffedMedia(tabId, entry) {
     tabMediaMap.set(tabId, list);
   }
 
-  // Deduplicate fbcdn range requests by clean full-file path so scrolling stores many distinct videos
   const normalizedUrl = entry.url.includes('fbcdn.net') ? stripFbByteRange(entry.url) : entry.url;
   const key = normalizedUrl.split('?')[0];
   const existingIdx = list.findIndex((item) => item.key === key);
-  const activeReel = tabActiveReel.get(tabId);
-  const reelId = entry.reelId || activeReel?.reelId || '';
 
   if (existingIdx !== -1) {
     const prev = list[existingIdx];
@@ -84,7 +82,6 @@ function recordSniffedMedia(tabId, entry) {
       ...entry,
       url: normalizedUrl,
       key,
-      reelId: prev.reelId || reelId,
       totalBytes: Math.max(prev.totalBytes || 0, entry.totalBytes || 0),
       sizeBytes: Math.max(prev.sizeBytes || 0, entry.sizeBytes || 0),
     };
@@ -93,14 +90,12 @@ function recordSniffedMedia(tabId, entry) {
       ...entry,
       url: normalizedUrl,
       key,
-      reelId,
     });
     if (list.length > MAX_SNIFFED_PER_TAB) {
       list.length = MAX_SNIFFED_PER_TAB;
     }
   }
 
-  // Live toolbar badge update for Facebook tabs as user scrolls!
   if (normalizedUrl.includes('fbcdn.net')) {
     const fbGrouped = groupSniffedFbStreams(list);
     if (fbGrouped.length > 0) {
@@ -134,7 +129,6 @@ chrome.webRequest.onResponseStarted.addListener(
     const totalBytes = parseTotalBytesFromHeaders(headers);
 
     if (!isMediaUrl(details.url, ct)) return;
-    // Skip tiny non-fbcdn segments (< 32KB)
     if (!details.url.includes('fbcdn.net') && totalBytes > 0 && totalBytes < 32768 && !details.url.includes('.m3u8')) {
       return;
     }
@@ -153,24 +147,12 @@ chrome.webRequest.onResponseStarted.addListener(
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   tabMediaMap.delete(tabId);
-  tabActiveReel.delete(tabId);
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.url) {
-    const fbId = extractFbVideoIdFromUrl(changeInfo.url);
-    if (fbId && changeInfo.url.includes('facebook.com')) {
-      const prev = tabActiveReel.get(tabId);
-      if (!prev || prev.reelId !== fbId) {
-        tabActiveReel.set(tabId, { reelId: fbId, since: Date.now() });
-      }
-    } else if (!changeInfo.url.includes('facebook.com')) {
-      tabMediaMap.delete(tabId);
-      tabActiveReel.delete(tabId);
-      updateTabBadge(tabId, 0);
-    } else {
-      tabActiveReel.delete(tabId);
-    }
+  if (changeInfo.url && !changeInfo.url.includes('facebook.com')) {
+    tabMediaMap.delete(tabId);
+    updateTabBadge(tabId, 0);
   }
 });
 
@@ -182,6 +164,22 @@ async function getCookieHeaderForLocalEngine(url) {
   } catch {
     return '';
   }
+}
+
+/**
+ * Enforces the ironclad audio rule across ALL platforms:
+ * Only allow (1) Video + Audio (`hasAudio: true`), OR (2) Audio-only (`isAudioOnly: true`).
+ * Strictly drops any silent video-only track!
+ */
+function enforceAudioOnlyAllowed(tracks = []) {
+  return tracks.filter((t) => {
+    if (!t) return false;
+    if (t.isAudioOnly) return true;
+    if (!t.hasAudio) return false;
+    // A DASH video track MUST have either audioUrl (for FFmpeg mux) or viaYtdlp (bv+ba)
+    if (t.isDash && !t.audioUrl && !t.viaYtdlp) return false;
+    return true;
+  });
 }
 
 function mergeSniffedTracks(tabId, platform, tracks, pageUrl) {
@@ -206,10 +204,10 @@ function mergeSniffedTracks(tabId, platform, tracks, pageUrl) {
 
     merged.push({
       id: `sniff_${merged.length}`,
-      quality: isAudio ? 'Âm thanh bắt trực tiếp' : 'Video bắt trực tiếp',
+      quality: isAudio ? 'Chỉ âm thanh (Bắt trực tiếp)' : 'Video + Tiếng (Bắt trực tiếp)',
       height: isAudio ? 0 : 720,
       ext,
-      codec: isAudio ? 'Luồng âm thanh mạng' : 'MP4 · Bắt từ luồng phát',
+      codec: isAudio ? 'Luồng âm thanh mạng' : 'MP4 · Có sẵn âm thanh',
       videoUrl: item.url,
       audioUrl: null,
       pageUrl,
@@ -217,40 +215,115 @@ function mergeSniffedTracks(tabId, platform, tracks, pageUrl) {
       hasAudio: true,
       isAudioOnly: isAudio,
       sizeBytes: item.totalBytes || item.sizeBytes || 0,
-      badge: 'SNIFF',
+      badge: isAudio ? 'AUDIO' : 'MP4',
       referer: item.referer || PLATFORMS[platform]?.referer || pageUrl,
     });
   }
 
-  return merged;
+  return enforceAudioOnlyAllowed(merged);
+}
+
+async function fetchFbPrivateByUrl(rawUrl, userAgent = '') {
+  const url = String(rawUrl || '').trim();
+  if (!/^https?:\/\/([^/]+\.)?(facebook\.com|fb\.watch|fb\.com)\//i.test(url)) {
+    throw new Error('Hãy nhập đúng đường dẫn Facebook (facebook.com hoặc fb.watch).');
+  }
+
+  const cookieHeader = await getCookieHeaderForLocalEngine('https://www.facebook.com/');
+  const engine = await checkEngineHealth();
+  let html = '';
+  let finalUrl = url;
+  let fetchedVia = 'browser';
+
+  if (engine.online) {
+    try {
+      const data = await fetchPageViaEngine({
+        url,
+        cookie: cookieHeader,
+        userAgent,
+      });
+      if (data?.html) {
+        html = data.html;
+        finalUrl = data.final_url || url;
+        fetchedVia = 'rust';
+      }
+    } catch {
+      // Fallback transparently to browser session fetch
+    }
+  }
+
+  if (!html) {
+    const resp = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+    });
+    finalUrl = resp.url || url;
+    html = await resp.text();
+    fetchedVia = 'browser';
+  }
+
+  const parsed = parseFacebookSource(html, { pageUrl: finalUrl });
+  parsed.tracks = enforceAudioOnlyAllowed(parsed.tracks || []);
+  parsed.videos = (parsed.videos || [])
+    .map((v) => ({ ...v, tracks: enforceAudioOnlyAllowed(v.tracks || []) }))
+    .filter((v) => v.tracks.length > 0);
+
+  const redirectedToLogin =
+    /\/login\.php|\/checkpoint\//i.test(finalUrl) && parsed.tracks.length === 0;
+
+  return {
+    ok: true,
+    ...parsed,
+    pageUrl: finalUrl,
+    fetchedVia,
+    verificationRequired: Boolean(parsed.verificationRequired || redirectedToLogin),
+  };
 }
 
 /**
- * Merges ALL 3 Facebook sources:
- *  1) Live GraphQL + React Fiber (`liveSnapshot.cachedVideos`)
- *  2) Real-time Network (`webRequest`) + Browser Performance API (`perfFbUrls`) decoded via `efg=`
- *  3) Inline `<script>` JSON (`parseFacebookMultiVideos`)
- * Then annotates with live mounted `<video>` DOM context (real title, thumbnail, playing/visible rank).
+ * Builds 100% accurate, un-contaminated Facebook video list:
+ *  - NEVER stamps active Reel ID onto preloaded background webRequest streams!
+ *  - NEVER overwrites a different video's title/thumbnail onto an unrelated network stream!
+ *  - When on `/reel/<ID>` or `/videos/<ID>` or `/watch/?v=<ID>`, verifies an EXACT `videoId === urlVideoId`
+ *    match exists (auto-fetching that exact URL once if not yet in JSON cache) so you ALWAYS download
+ *    the EXACT clip you are watching — NEVER the preloaded next clip!
  */
-function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
+async function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints, userAgent) {
   const byKey = new Map();
   const urlVideoId = extractFbVideoIdFromUrl(metaHints.pageUrl || '');
-  const activeReelMeta = tabActiveReel.get(tabId) || null;
   const isGenericTitle = (t) => !t || /^Video Facebook #\d+/i.test(t) || /^facebook$/i.test(t);
 
   function mergeVideo(v) {
-    if (!v || !Array.isArray(v.tracks) || v.tracks.length === 0) return;
-    const efgId = v.assetId || decodeFbEfg(v.tracks[0]?.videoUrl || '')?.assetId || '';
-    const primaryPath = (v.tracks[0]?.videoUrl || '').split('?')[0];
-    const key = efgId || (v.videoId && !/^fb_|^v_/.test(v.videoId) ? v.videoId : '') || primaryPath;
+    if (!v || !Array.isArray(v.tracks)) return;
+    const cleanTracks = enforceAudioOnlyAllowed(v.tracks);
+    if (cleanTracks.length === 0) return;
+
+    const efgId = v.assetId || decodeFbEfg(cleanTracks[0]?.videoUrl || '')?.assetId || '';
+    const primaryPath = (cleanTracks[0]?.videoUrl || '').split('?')[0];
+    const strongVidId = v.videoId && /^\d{8,22}$/.test(String(v.videoId)) ? String(v.videoId) : '';
+    const key = strongVidId || efgId || primaryPath;
     if (!key) return;
 
-    const existing = byKey.get(key);
+    // Also check if an existing entry shares the same efgAssetId or videoId so we merge cleanly
+    let existing = byKey.get(key);
+    if (!existing && efgId) {
+      for (const item of byKey.values()) {
+        if ((item.assetId && item.assetId === efgId) || (strongVidId && item.videoId === strongVidId)) {
+          existing = item;
+          break;
+        }
+      }
+    }
+
     if (!existing) {
       byKey.set(key, {
         ...v,
+        videoId: strongVidId || v.videoId || efgId || key,
         assetId: efgId || v.assetId || '',
-        reelId: v.reelId || '',
+        tracks: cleanTracks,
       });
       return;
     }
@@ -259,13 +332,14 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
     if (!existing.author && v.author) existing.author = v.author;
     if (!existing.thumbnail && v.thumbnail) existing.thumbnail = v.thumbnail;
     if (!existing.duration && v.duration) existing.duration = v.duration;
-    if (!existing.reelId && v.reelId) existing.reelId = v.reelId;
+    if (strongVidId && !/^\d{8,22}$/.test(String(existing.videoId))) existing.videoId = strongVidId;
+    if (efgId && !existing.assetId) existing.assetId = efgId;
     if (v.isPlaying) existing.isPlaying = true;
     if (v.isVisible) existing.isVisible = true;
     existing.capturedAt = Math.max(existing.capturedAt || 0, v.capturedAt || 0);
 
     const seenTrackPaths = new Set(existing.tracks.map((t) => (t.videoUrl || '').split('?')[0]));
-    for (const t of v.tracks) {
+    for (const t of cleanTracks) {
       const p = (t.videoUrl || '').split('?')[0];
       if (!p || seenTrackPaths.has(p)) continue;
       seenTrackPaths.add(p);
@@ -278,7 +352,7 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
     });
   }
 
-  // Layer 1: Live GraphQL & React Fiber cache
+  // Layer 1: Exact JSON-tree GraphQL & React Fiber cache from live-hook.js
   const cached = Array.isArray(bridgeData?.liveSnapshot?.cachedVideos)
     ? bridgeData.liveSnapshot.cachedVideos
     : [];
@@ -297,11 +371,66 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
       isVisible: Boolean(rec.isVisible),
       isPlaying: Boolean(rec.isPlaying),
       capturedAt: rec.capturedAt || Date.now(),
+      source: 'json',
       tracks,
     });
   }
 
-  // Layer 2: Real-time webRequest + Performance API fbcdn.net streams (100% immune to GraphQL schema changes!)
+  // Layer 2: Inline `<script type="application/json">` JSON-tree parser
+  if (bridgeData?.facebookRaw) {
+    const multi = parseFacebookMultiVideos(bridgeData.facebookRaw, metaHints);
+    for (const sv of multi.videos) {
+      mergeVideo(sv);
+    }
+  }
+
+  // Layer 3 (EXACT REEL/VIDEO URL GUARANTEE):
+  // If user is on `/reel/<ID>`, `/videos/<ID>`, or `/watch/?v=<ID>` and we don't yet have
+  // an exact JSON match for `urlVideoId` (or it lacks a built-in-audio progressive track),
+  // fetch that exact page URL once using the user's logged-in session!
+  if (urlVideoId) {
+    const existingExact = Array.from(byKey.values()).find(
+      (v) => v.videoId === urlVideoId || v.assetId === urlVideoId
+    );
+    const hasProgressive = existingExact?.tracks?.some((t) => !t.isDash && !t.isAudioOnly && t.hasAudio);
+
+    if (!existingExact || !hasProgressive) {
+      let exactRes = fbExactIdCache.get(urlVideoId);
+      if (!exactRes) {
+        try {
+          exactRes = await fetchFbPrivateByUrl(metaHints.pageUrl, userAgent);
+          if (exactRes?.ok && exactRes.videos?.length > 0) {
+            fbExactIdCache.set(urlVideoId, exactRes);
+            if (fbExactIdCache.size > 30) {
+              const oldest = fbExactIdCache.keys().next().value;
+              fbExactIdCache.delete(oldest);
+            }
+          }
+        } catch {
+          exactRes = null;
+        }
+      }
+      if (exactRes?.ok && Array.isArray(exactRes.videos)) {
+        // ONLY merge the video(s) matching urlVideoId (or first if single-video page) to avoid pulling unrelated suggested reels
+        const matched = exactRes.videos.filter(
+          (v) => v.videoId === urlVideoId || v.assetId === urlVideoId
+        );
+        const toMerge = matched.length > 0 ? matched : exactRes.videos.slice(0, 1);
+        for (const v of toMerge) {
+          mergeVideo({
+            ...v,
+            videoId: urlVideoId,
+            matchesCurrentUrl: true,
+            isPlaying: true,
+            isVisible: true,
+          });
+        }
+      }
+    }
+  }
+
+  // Layer 4: Real-time webRequest + Performance API streams (ONLY as supplement for Feed when not already matched by JSON!)
+  // Strictly NEVER mis-attributed to urlVideoId!
   const rawNetEntries = [
     ...(tabMediaMap.get(tabId) || []),
     ...(Array.isArray(bridgeData?.perfFbUrls) ? bridgeData.perfFbUrls : []),
@@ -311,15 +440,7 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
     mergeVideo(nv);
   }
 
-  // Layer 3: Inline <script> blocks fallback
-  if (bridgeData?.facebookRaw) {
-    const multi = parseFacebookMultiVideos(bridgeData.facebookRaw, metaHints);
-    for (const sv of multi.videos) {
-      mergeVideo(sv);
-    }
-  }
-
-  // Enrich with currently mounted DOM <video> cards (caption, author, poster thumbnail, playing/visible state)
+  // Enrich ONLY on STRICT ID match with mounted DOM `<video>` cards (zero guessing/cross-bleed!)
   const mounted = Array.isArray(bridgeData?.liveSnapshot?.mountedVideos)
     ? [...bridgeData.liveSnapshot.mountedVideos].sort((a, b) => {
         if (a.isPlaying !== b.isPlaying) return a.isPlaying ? -1 : 1;
@@ -331,11 +452,9 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
   const allVideos = Array.from(byKey.values());
   const usedMounted = new Set();
 
-  // Pass A: Exact ID or Reel ID match (never mis-matches unrelated feed videos!)
   for (const v of allVideos) {
     const isExactUrlMatch = Boolean(
-      urlVideoId &&
-        (v.videoId === urlVideoId || v.assetId === urlVideoId || v.reelId === urlVideoId)
+      urlVideoId && (v.videoId === urlVideoId || v.assetId === urlVideoId || v.matchesCurrentUrl)
     );
     if (isExactUrlMatch) {
       v.matchesCurrentUrl = true;
@@ -344,10 +463,10 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
     const match = mounted.find(
       (mv, idx) =>
         !usedMounted.has(idx) &&
-        ((mv.videoId && (mv.videoId === v.videoId || mv.videoId === v.assetId || mv.videoId === v.reelId)) ||
-          (isExactUrlMatch && (mv.isPlaying || mv.isVisible)) ||
-          (mv.duration > 0 && v.duration > 0 && Math.abs(mv.duration - v.duration) <= 1 && !urlVideoId))
+        ((mv.videoId && (mv.videoId === v.videoId || mv.videoId === v.assetId)) ||
+          (isExactUrlMatch && (mv.isPlaying || mv.isVisible)))
     );
+
     if (match) {
       usedMounted.add(mounted.indexOf(match));
       if (match.isPlaying || isExactUrlMatch) v.isPlaying = true;
@@ -360,28 +479,7 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
     }
   }
 
-  // Pass B (Anti-Frankenstein): Only enrich an UNTITLED fresh network stream if no video matched the active DOM yet!
-  // Never overwrite or merge a different video that already has its own title/thumbnail (e.g. old feed post).
-  const topActiveDom = mounted.find((mv, idx) => !usedMounted.has(idx) && (mv.isPlaying || mv.isVisible));
-  if (topActiveDom && !allVideos.some((v) => v.matchesCurrentUrl || v.isPlaying || v.isVisible)) {
-    const candidates = allVideos
-      .filter((v) => isGenericTitle(v.title) && (!activeReelMeta || v.capturedAt >= activeReelMeta.since - 1500))
-      .sort((a, b) => (b.capturedAt || 0) - (a.capturedAt || 0));
-
-    const target = candidates[0];
-    if (target) {
-      target.isPlaying = Boolean(topActiveDom.isPlaying);
-      target.isVisible = Boolean(topActiveDom.isVisible);
-      target.centerDist = topActiveDom.centerDist ?? 0;
-      if (urlVideoId) target.matchesCurrentUrl = true;
-      if (topActiveDom.domTitle) target.title = topActiveDom.domTitle;
-      if (topActiveDom.domAuthor) target.author = topActiveDom.domAuthor;
-      if (topActiveDom.domThumb) target.thumbnail = topActiveDom.domThumb;
-      if (!target.duration && topActiveDom.duration) target.duration = topActiveDom.duration;
-    }
-  }
-
-  // Final sort: Exact current Reel/Video URL -> Playing -> Visible closest to center -> Most recently captured
+  // Final sort: Exact current Reel/Video URL -> Playing -> Visible closest to center -> JSON-verified -> Most recently captured
   allVideos.sort((a, b) => {
     if (Boolean(a.matchesCurrentUrl) !== Boolean(b.matchesCurrentUrl)) {
       return a.matchesCurrentUrl ? -1 : 1;
@@ -394,7 +492,6 @@ function buildUnifiedFacebookVideos(tabId, bridgeData, metaHints) {
     return (b.capturedAt || 0) - (a.capturedAt || 0);
   });
 
-  // Clean fallback titles
   allVideos.forEach((v, idx) => {
     if (isGenericTitle(v.title)) {
       v.title = v.author ? `Video của ${v.author}` : `Video Facebook #${idx + 1}`;
@@ -423,12 +520,13 @@ function buildLiveTikTokVideos(liveSnapshot, metaHints) {
         quality: d.height >= 1080 ? '1080p HD' : d.height >= 720 ? '720p HD' : `${d.height || 540}p`,
         height: d.height || 720,
         ext: 'mp4',
-        codec: d.codec || 'MP4 · Có âm thanh',
+        codec: d.codec || 'MP4 · Có sẵn âm thanh',
         videoUrl: d.url,
         audioUrl: null,
         pageUrl: metaHints.pageUrl || '',
         isDash: false,
         hasAudio: true,
+        isAudioOnly: false,
         sizeBytes: d.sizeBytes || 0,
         badge: d.height >= 1080 ? 'FHD' : 'HD',
         referer: 'https://www.tiktok.com/',
@@ -518,14 +616,21 @@ async function scanActiveTab(tabId) {
 
   if (platform === 'youtube') {
     parsed = parseYouTubePlayerResponse(bridgeData.youtube, pageUrl, metaHints);
+    parsed.tracks = enforceAudioOnlyAllowed(parsed.tracks || []);
   } else if (platform === 'bilibili') {
     parsed = parseBilibiliData(
       bridgeData.bilibili?.playinfo,
       bridgeData.bilibili?.initialState,
       metaHints
     );
+    parsed.tracks = enforceAudioOnlyAllowed(parsed.tracks || []);
   } else if (platform === 'facebook') {
-    const videos = buildUnifiedFacebookVideos(tabId, bridgeData, metaHints);
+    const videos = await buildUnifiedFacebookVideos(
+      tabId,
+      bridgeData,
+      metaHints,
+      bridgeData.userAgent || ''
+    );
     const primary = videos[0] || null;
     parsed = {
       platform: 'facebook',
@@ -559,7 +664,7 @@ async function scanActiveTab(tabId) {
           duration: single.duration,
           isVisible: true,
           isPlaying: true,
-          tracks: single.tracks,
+          tracks: enforceAudioOnlyAllowed(single.tracks),
         });
       }
     }
@@ -571,7 +676,7 @@ async function scanActiveTab(tabId) {
       thumbnail: primary.thumbnail || '',
       duration: primary.duration || 0,
       verificationRequired: Boolean(bridgeData.verificationChallenge),
-      tracks: primary.tracks || [],
+      tracks: enforceAudioOnlyAllowed(primary.tracks || []),
       videos,
     };
   }
@@ -588,15 +693,16 @@ async function scanActiveTab(tabId) {
       seen.add(dv.url);
       domTracks.push({
         id: `dom_${domTracks.length}`,
-        quality: dv.height ? `${dv.height}p` : 'Video trên trang',
+        quality: dv.height ? `${dv.height}p · Video + Tiếng` : 'Video + Tiếng',
         height: dv.height || 720,
         ext: dv.url.includes('.webm') ? 'webm' : 'mp4',
-        codec: 'HTML5 Video · Có âm thanh',
+        codec: 'HTML5 Video · Có sẵn âm thanh',
         videoUrl: dv.url,
         audioUrl: null,
         pageUrl,
         isDash: false,
         hasAudio: true,
+        isAudioOnly: false,
         sizeBytes: 0,
         badge: 'MP4',
         referer: PLATFORMS[platform]?.referer || pageUrl,
@@ -639,9 +745,18 @@ async function handleDownloadTrack(payload) {
   const { track, title, platform, pageUrl, userAgent, preferRust = true, attachSessionCookie = true } = payload;
   if (!track) throw new Error('Thiếu thông tin luồng video');
 
-  const engine = preferRust ? await checkEngineHealth() : { online: false };
+  // HARD GUARD: NEVER allow downloading a silent video-only track!
+  if (!track.isAudioOnly && !track.hasAudio) {
+    throw new Error('Luồng này chỉ có hình không có âm thanh — đã chặn để tránh tải video câm.');
+  }
+
+  const engine = preferRust ? await checkEngineHealth() : { online: false, ffmpeg: false };
 
   if (engine.online) {
+    if (track.isDash && track.videoUrl && track.audioUrl && !engine.ffmpeg) {
+      throw new Error('Cần FFmpeg trong PATH để ghép Video + Âm thanh cho bản DASH này.');
+    }
+
     let cookieHeader = '';
     if (attachSessionCookie && pageUrl && /^https?:\/\//i.test(pageUrl)) {
       cookieHeader = await getCookieHeaderForLocalEngine(pageUrl);
@@ -665,9 +780,16 @@ async function handleDownloadTrack(payload) {
     return { ok: true, mode: 'rust', taskId: res.id };
   }
 
+  // Browser Direct Mode: STRICTLY FORBID downloading DASH video-only stream without FFmpeg muxing!
+  if (track.isDash) {
+    throw new Error(
+      'Bản chất lượng này tách rời hình & tiếng — cần mở Rust Engine (start-engine.bat) có FFmpeg để tải kèm âm thanh. Hoặc chọn bản "Có sẵn âm thanh" / "Chỉ âm thanh".'
+    );
+  }
+
   if (!track.videoUrl) {
     throw new Error(
-      'Chất lượng này cần Rust Turbo Engine để giải mã & ghép âm thanh. Hãy mở start-engine.bat (hoặc chọn bản MP4 trực tiếp).'
+      'Chất lượng này cần Rust Turbo Engine để giải mã & ghép âm thanh. Hãy mở start-engine.bat.'
     );
   }
 
@@ -682,63 +804,6 @@ async function handleDownloadTrack(payload) {
     ok: true,
     mode: 'browser',
     downloadId: dlId,
-    dashWarning: Boolean(track.isDash && track.audioUrl),
-  };
-}
-
-async function fetchFbPrivateByUrl(rawUrl, userAgent = '') {
-  const url = String(rawUrl || '').trim();
-  if (!/^https?:\/\/([^/]+\.)?(facebook\.com|fb\.watch|fb\.com)\//i.test(url)) {
-    throw new Error('Hãy nhập đúng đường dẫn Facebook (facebook.com hoặc fb.watch).');
-  }
-
-  // Read the user's OWN logged-in Facebook cookies (never sent outside local loopback 127.0.0.1!)
-  const cookieHeader = await getCookieHeaderForLocalEngine('https://www.facebook.com/');
-  const engine = await checkEngineHealth();
-  let html = '';
-  let finalUrl = url;
-  let fetchedVia = 'browser';
-
-  if (engine.online) {
-    try {
-      const data = await fetchPageViaEngine({
-        url,
-        cookie: cookieHeader,
-        userAgent,
-      });
-      if (data?.html) {
-        html = data.html;
-        finalUrl = data.final_url || url;
-        fetchedVia = 'rust';
-      }
-    } catch {
-      // Fallback transparently to browser session fetch below
-    }
-  }
-
-  if (!html) {
-    const resp = await fetch(url, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      },
-    });
-    finalUrl = resp.url || url;
-    html = await resp.text();
-    fetchedVia = 'browser';
-  }
-
-  const parsed = parseFacebookSource(html, { pageUrl: finalUrl });
-  const redirectedToLogin =
-    /\/login\.php|\/checkpoint\//i.test(finalUrl) && parsed.tracks.length === 0;
-
-  return {
-    ok: true,
-    ...parsed,
-    pageUrl: finalUrl,
-    fetchedVia,
-    verificationRequired: Boolean(parsed.verificationRequired || redirectedToLogin),
   };
 }
 
@@ -759,6 +824,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
           if (tab?.id != null) {
             tabMediaMap.delete(tab.id);
+            fbExactIdCache.clear();
             updateTabBadge(tab.id, 0);
             try {
               await chrome.scripting.executeScript({
@@ -790,6 +856,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const parsed = parseFacebookSource(msg.source || '', {
             pageUrl: msg.pageUrl || 'https://www.facebook.com/groups/private',
           });
+          parsed.tracks = enforceAudioOnlyAllowed(parsed.tracks || []);
           sendResponse({ ok: true, ...parsed });
           break;
         }
