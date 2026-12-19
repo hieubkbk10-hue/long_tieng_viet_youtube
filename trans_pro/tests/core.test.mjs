@@ -6,18 +6,25 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
+  buildAuthHeaders,
+  buildCacheKey,
   createTranslationCache,
   detectLikelyVietnamese,
   detectTripleSpaceTrigger,
+  extractOpenAiText,
+  isAiEngineConfigured,
   joinBatchTexts,
+  normalizeOpenAiEndpoint,
   parseGtxResponse,
+  parseModelsList,
   polishTranslation,
   protectTechnicalTokens,
   resolveSmartTargetLang,
   restoreTechnicalTokens,
   sanitizeSettings,
   shouldSkipMetadataText,
-  splitBatchResult
+  splitBatchResult,
+  stripReasoningTags
 } from '../lib/translator-core.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -143,4 +150,125 @@ test('parseGtxResponse, batch join/split, triple-space trigger, settings, and LR
   assert.equal(lru.get('b'), undefined);
   assert.equal(lru.get('a'), 1);
   assert.equal(lru.get('c'), 3);
+});
+
+test('OpenAI-compatible endpoint normalization, auth headers, response & model parsers work across diverse providers', () => {
+  // Base URL variants
+  assert.equal(
+    normalizeOpenAiEndpoint('https://example.com/v1'),
+    'https://example.com/v1/chat/completions'
+  );
+  assert.equal(
+    normalizeOpenAiEndpoint('https://example.com/v1/'),
+    'https://example.com/v1/chat/completions'
+  );
+  assert.equal(
+    normalizeOpenAiEndpoint('https://example.com/v1', 'models'),
+    'https://example.com/v1/models'
+  );
+  assert.equal(
+    normalizeOpenAiEndpoint('https://example.com/v1/chat/completions', 'models'),
+    'https://example.com/v1/models'
+  );
+  assert.equal(
+    normalizeOpenAiEndpoint('https://example.com'),
+    'https://example.com/v1/chat/completions'
+  );
+  assert.equal(
+    normalizeOpenAiEndpoint('https://openrouter.ai/api/v1'),
+    'https://openrouter.ai/api/v1/chat/completions'
+  );
+  assert.equal(
+    normalizeOpenAiEndpoint('https://api.groq.com/openai/v1/'),
+    'https://api.groq.com/openai/v1/chat/completions'
+  );
+  assert.equal(
+    normalizeOpenAiEndpoint('http://localhost:11434/v1'),
+    'http://localhost:11434/v1/chat/completions'
+  );
+  assert.equal(normalizeOpenAiEndpoint('ftp://invalid.host/v1'), '');
+  assert.equal(normalizeOpenAiEndpoint('not a url'), '');
+
+  // Auth header modes
+  assert.deepEqual(buildAuthHeaders('k_123', 'bearer'), { Authorization: 'Bearer k_123' });
+  assert.deepEqual(buildAuthHeaders('k_123', 'x-api-key'), { 'x-api-key': 'k_123' });
+  assert.deepEqual(buildAuthHeaders('k_123', 'both'), {
+    Authorization: 'Bearer k_123',
+    'x-api-key': 'k_123'
+  });
+  assert.deepEqual(buildAuthHeaders('k_123', 'none'), {});
+  assert.deepEqual(buildAuthHeaders('', 'bearer'), {});
+
+  // Diverse OpenAI-compatible response shapes + <think> & markdown fence stripping
+  assert.equal(
+    extractOpenAiText({ choices: [{ message: { content: 'Xin chào' } }] }),
+    'Xin chào'
+  );
+  assert.equal(
+    extractOpenAiText({
+      choices: [{ message: { content: [{ type: 'text', text: 'Xin ' }, { type: 'text', text: 'chào' }] } }]
+    }),
+    'Xin chào'
+  );
+  assert.equal(
+    extractOpenAiText({
+      choices: [{ message: { content: '<think>reasoning...</think>\n```\nXin chào\n```' } }]
+    }),
+    'Xin chào'
+  );
+  assert.equal(extractOpenAiText({ choices: [{ text: 'Legacy OK' }] }), 'Legacy OK');
+  assert.equal(extractOpenAiText({ output_text: 'Responses API OK' }), 'Responses API OK');
+  assert.equal(stripReasoningTags('<think>abc</think>Done'), 'Done');
+
+  // Models list parsing (OpenAI, Gemini, raw array) & filtering non-chat models
+  assert.deepEqual(
+    parseModelsList({
+      data: [
+        { id: 'default' },
+        { id: 'gpt-oss-120b' },
+        { id: '@cf/baai/bge-m3' },
+        { id: '@cf/baai/bge-reranker-base' },
+        { id: 'default' }
+      ]
+    }),
+    ['default', 'gpt-oss-120b']
+  );
+  assert.deepEqual(
+    parseModelsList({ models: [{ name: 'models/gemini-2.0-flash' }] }),
+    ['gemini-2.0-flash']
+  );
+
+  // Settings & cache isolation
+  const customCfg = sanitizeSettings({
+    engine: 'custom',
+    apiBaseUrl: '  https://example.com/v1  ',
+    apiAuthMode: 'both',
+    apiKey: '  demo_key  ',
+    aiModel: '  gemini-fast  '
+  });
+  assert.equal(customCfg.engine, 'custom');
+  assert.equal(customCfg.apiBaseUrl, 'https://example.com/v1');
+  assert.equal(customCfg.apiAuthMode, 'both');
+  assert.equal(customCfg.aiModel, 'gemini-fast');
+  assert.equal(isAiEngineConfigured(customCfg), true);
+  assert.equal(isAiEngineConfigured({ ...customCfg, apiKey: '' }), false);
+  assert.equal(isAiEngineConfigured({ ...customCfg, apiKey: '', apiAuthMode: 'none' }), true);
+  assert.equal(isAiEngineConfigured({ ...customCfg, apiBaseUrl: '' }), false);
+
+  const keyA = buildCacheKey(customCfg, true, 'en', 'vi', false, 'Hello');
+  const keyB = buildCacheKey({ ...customCfg, aiModel: 'gpt-oss-120b' }, true, 'en', 'vi', false, 'Hello');
+  const keyC = buildCacheKey({ ...customCfg, apiBaseUrl: 'https://other.com/v1' }, true, 'en', 'vi', false, 'Hello');
+  assert.notEqual(keyA, keyB);
+  assert.notEqual(keyA, keyC);
+});
+
+test('manifest.json permits custom OpenAI-compatible hosts and popup contains custom API controls', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.host_permissions.includes('https://*/*'));
+  assert.ok(manifest.host_permissions.includes('http://*/*'));
+
+  const html = fs.readFileSync(path.join(ROOT, 'popup', 'popup.html'), 'utf8');
+  for (const id of ['inpBaseUrl', 'selAuthMode', 'inpAiModel', 'btnLoadModels', 'btnTestAi', 'aiTestStatus', 'presetChips']) {
+    assert.ok(html.includes(`id="${id}"`), `Missing popup control: #${id}`);
+  }
 });

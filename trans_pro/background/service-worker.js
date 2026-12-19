@@ -1,14 +1,21 @@
 import { DEFAULT_SETTINGS, MSG, STORAGE_KEYS } from '../lib/constants.js';
 import {
+  buildAuthHeaders,
+  buildCacheKey,
   createTranslationCache,
+  extractOpenAiText,
+  isAiEngineConfigured,
   joinBatchTexts,
+  normalizeOpenAiEndpoint,
   parseGtxResponse,
+  parseModelsList,
   polishTranslation,
   protectTechnicalTokens,
   resolveSmartTargetLang,
   restoreTechnicalTokens,
   sanitizeSettings,
-  splitBatchResult
+  splitBatchResult,
+  stripReasoningTags
 } from '../lib/translator-core.js';
 
 const cache = createTranslationCache(800);
@@ -63,16 +70,75 @@ function buildAiSystemPrompt(targetLang, tone) {
   return `You are a fast, precise translator. Translate the user text into language code "${targetLang}". ${toneGuide} Preserve placeholders like [[TP_0]] and separator lines like <<<TP_SEP_9182>>> verbatim. Output ONLY the translated text without quotes, explanations, or markdown wrappers.`;
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`Hết thời gian chờ (${Math.round(timeoutMs / 1000)}s).`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readErrorSnippet(res) {
+  try {
+    const raw = await res.text();
+    if (!raw) return '';
+    try {
+      const json = JSON.parse(raw);
+      const msg = json?.error?.message || json?.message || json?.error || '';
+      if (typeof msg === 'string' && msg.trim()) return msg.trim().slice(0, 140);
+    } catch {
+      // Fall back to plain text snippet
+    }
+    return raw.trim().slice(0, 140);
+  } catch {
+    return '';
+  }
+}
+
+function getProviderEndpoint(settings, resource = 'chat/completions') {
+  const { engine, apiBaseUrl } = settings;
+  if (engine === 'custom') {
+    return normalizeOpenAiEndpoint(apiBaseUrl, resource);
+  }
+  if (engine === 'deepseek') {
+    return normalizeOpenAiEndpoint('https://api.deepseek.com/v1', resource);
+  }
+  if (engine === 'openai') {
+    return normalizeOpenAiEndpoint('https://api.openai.com/v1', resource);
+  }
+  return '';
+}
+
+function getDefaultModelForEngine(engine) {
+  if (engine === 'gemini') return 'gemini-2.0-flash';
+  if (engine === 'deepseek') return 'deepseek-chat';
+  if (engine === 'openai') return 'gpt-4o-mini';
+  return 'default';
+}
+
 async function callAiProvider(text, targetLang, settings) {
-  const { engine, apiKey, aiModel, tone } = settings;
-  if (!apiKey) throw new Error('Chưa nhập API Key.');
+  const { engine, apiKey, aiModel, apiAuthMode, tone } = settings;
+  if (!isAiEngineConfigured(settings)) {
+    throw new Error(
+      engine === 'custom'
+        ? 'Chưa nhập Base URL hoặc API Key cho Custom API.'
+        : 'Chưa nhập API Key.'
+    );
+  }
 
   const sysPrompt = buildAiSystemPrompt(targetLang, tone);
 
   if (engine === 'gemini') {
-    const model = aiModel || 'gemini-2.0-flash';
+    const model = aiModel || getDefaultModelForEngine(engine);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -81,25 +147,29 @@ async function callAiProvider(text, targetLang, settings) {
         generationConfig: { temperature: 0.2 }
       })
     });
-    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+    if (!res.ok) {
+      const detail = await readErrorSnippet(res);
+      throw new Error(`Gemini HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+    }
     const json = await res.json();
-    const out = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    if (!out.trim()) throw new Error('Gemini trả về trống.');
-    return out.trim();
+    const out = stripReasoningTags(json?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+    if (!out) throw new Error('Gemini trả về trống.');
+    return { text: out, modelUsed: model };
   }
 
-  const isDeepSeek = engine === 'deepseek';
-  const endpoint = isDeepSeek
-    ? 'https://api.deepseek.com/chat/completions'
-    : 'https://api.openai.com/v1/chat/completions';
-  const model = aiModel || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
+  const endpoint = getProviderEndpoint(settings, 'chat/completions');
+  if (!endpoint) throw new Error('Base URL không hợp lệ (cần bắt đầu bằng http:// hoặc https://).');
 
-  const res = await fetch(endpoint, {
+  const model = aiModel || getDefaultModelForEngine(engine);
+  const authMode = engine === 'custom' ? apiAuthMode : 'bearer';
+  const headers = {
+    'Content-Type': 'application/json',
+    ...buildAuthHeaders(apiKey, authMode)
+  };
+
+  const res = await fetchWithTimeout(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`
-    },
+    headers,
     body: JSON.stringify({
       model,
       temperature: 0.2,
@@ -109,11 +179,82 @@ async function callAiProvider(text, targetLang, settings) {
       ]
     })
   });
-  if (!res.ok) throw new Error(`${engine} HTTP ${res.status}`);
+  if (!res.ok) {
+    const detail = await readErrorSnippet(res);
+    throw new Error(`${engine} HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+  }
   const json = await res.json();
-  const out = json?.choices?.[0]?.message?.content || '';
-  if (!out.trim()) throw new Error(`${engine} trả về trống.`);
-  return out.trim();
+  const out = extractOpenAiText(json);
+  if (!out) throw new Error(`${engine} trả về trống.`);
+  return { text: out, modelUsed: String(json?.model || model) };
+}
+
+async function listAiModels(overridePartial = null) {
+  const cur = await getSettings();
+  const settings = overridePartial ? sanitizeSettings(overridePartial, cur) : cur;
+  const { engine, apiKey, apiAuthMode } = settings;
+
+  if (engine === 'free') {
+    return { ok: false, error: 'Động cơ Miễn phí không dùng danh sách model.' };
+  }
+
+  if (engine === 'gemini') {
+    if (!apiKey) return { ok: false, error: 'Chưa nhập Gemini API Key.' };
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetchWithTimeout(url, { method: 'GET' }, 12000);
+    if (!res.ok) {
+      const detail = await readErrorSnippet(res);
+      return { ok: false, error: `Gemini HTTP ${res.status}${detail ? `: ${detail}` : ''}` };
+    }
+    const json = await res.json();
+    const models = parseModelsList(json);
+    return { ok: true, models };
+  }
+
+  const endpoint = getProviderEndpoint(settings, 'models');
+  if (!endpoint) return { ok: false, error: 'Base URL không hợp lệ.' };
+
+  const authMode = engine === 'custom' ? apiAuthMode : 'bearer';
+  if (authMode !== 'none' && !apiKey) {
+    return { ok: false, error: 'Chưa nhập API Key.' };
+  }
+
+  const res = await fetchWithTimeout(
+    endpoint,
+    { method: 'GET', headers: buildAuthHeaders(apiKey, authMode) },
+    12000
+  );
+  if (!res.ok) {
+    const detail = await readErrorSnippet(res);
+    return { ok: false, error: `HTTP ${res.status}${detail ? `: ${detail}` : ''}` };
+  }
+  const json = await res.json();
+  const models = parseModelsList(json);
+  return { ok: true, models, endpoint };
+}
+
+async function testAiConnection(overridePartial = null) {
+  const cur = await getSettings();
+  const settings = overridePartial ? sanitizeSettings(overridePartial, cur) : cur;
+  const started = Date.now();
+  try {
+    const sample = 'Hello! Build faster web apps with React.';
+    const res = await callAiProvider(sample, settings.targetLang || 'vi', settings);
+    return {
+      ok: true,
+      engine: settings.engine,
+      modelUsed: res.modelUsed,
+      latencyMs: Date.now() - started,
+      translated: polishTranslation(res.text, settings.targetLang || 'vi')
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      engine: settings.engine,
+      latencyMs: Date.now() - started,
+      error: err?.message || 'Không kết nối được tới API.'
+    };
+  }
 }
 
 async function translateSingle(rawText, options = {}) {
@@ -129,9 +270,9 @@ async function translateSingle(rawText, options = {}) {
   const sourceLang = options.sourceLang || 'auto';
   const includeDict = Boolean(options.includeDict) && text.length <= 120;
   const useProtect = options.protectCode ?? settings.protectCode;
-  const useAi = settings.engine !== 'free' && Boolean(settings.apiKey) && !options.forceFree;
+  const useAi = isAiEngineConfigured(settings) && !options.forceFree;
 
-  const cacheKey = `${useAi ? settings.engine : 'free'}|${settings.tone}|${sourceLang}|${targetLang}|${includeDict ? 1 : 0}|${text}`;
+  const cacheKey = buildCacheKey(settings, useAi, sourceLang, targetLang, includeDict, text);
   const hit = cache.get(cacheKey);
   if (hit) return { ok: true, ...hit, cached: true };
 
@@ -139,17 +280,21 @@ async function translateSingle(rawText, options = {}) {
 
   let result = null;
   let engineUsed = 'free';
+  let modelUsed = '';
+  let fallbackUsed = false;
+  let aiError = '';
 
   if (useAi) {
     try {
-      const aiText = await callAiProvider(masked, targetLang, settings);
+      const aiRes = await callAiProvider(masked, targetLang, settings);
       result = {
-        translated: polishTranslation(restoreTechnicalTokens(aiText, tokens), targetLang),
+        translated: polishTranslation(restoreTechnicalTokens(aiRes.text, tokens), targetLang),
         detectedLang: sourceLang,
         phonetic: '',
         dict: []
       };
       engineUsed = settings.engine;
+      modelUsed = aiRes.modelUsed;
       // If user selected a short word/phrase, also enrich with free dictionary/IPA in parallel silently
       if (includeDict) {
         const gtx = await callFreeGtx(text, sourceLang, targetLang, { includeDict: true }).catch(() => null);
@@ -159,9 +304,11 @@ async function translateSingle(rawText, options = {}) {
           result.detectedLang = gtx.detectedLang;
         }
       }
-    } catch {
+    } catch (err) {
       // Seamless automatic fallback to free engine so user is never blocked
       engineUsed = 'free';
+      fallbackUsed = true;
+      aiError = err?.message || 'Lỗi gọi AI API.';
     }
   }
 
@@ -175,7 +322,7 @@ async function translateSingle(rawText, options = {}) {
     };
   }
 
-  const payload = { ...result, targetLang, engineUsed };
+  const payload = { ...result, targetLang, engineUsed, modelUsed, fallbackUsed, aiError };
   cache.set(cacheKey, payload);
   return { ok: true, ...payload, cached: false };
 }
@@ -189,7 +336,7 @@ async function translateBatch(items = [], options = {}) {
   const targetLang = options.targetLang || settings.targetLang;
   const sourceLang = options.sourceLang || 'auto';
   const useProtect = options.protectCode ?? settings.protectCode;
-  const useAi = settings.engine !== 'free' && Boolean(settings.apiKey);
+  const useAi = isAiEngineConfigured(settings);
 
   const output = new Array(items.length).fill('');
   const pendingIndices = [];
@@ -199,7 +346,7 @@ async function translateBatch(items = [], options = {}) {
   for (let i = 0; i < items.length; i++) {
     const clean = String(items[i] || '').trim();
     if (!clean) continue;
-    const key = `${useAi ? settings.engine : 'free'}|${settings.tone}|${sourceLang}|${targetLang}|0|${clean}`;
+    const key = buildCacheKey(settings, useAi, sourceLang, targetLang, false, clean);
     const hit = cache.get(key);
     if (hit) {
       output[i] = hit.translated;
@@ -217,11 +364,15 @@ async function translateBatch(items = [], options = {}) {
 
   const joined = joinBatchTexts(pendingMasked);
   let splitResults = null;
+  let batchModelUsed = '';
+  let batchEngineUsed = useAi ? settings.engine : 'free';
 
   try {
     let rawJoined = '';
     if (useAi) {
-      rawJoined = await callAiProvider(joined, targetLang, settings);
+      const aiRes = await callAiProvider(joined, targetLang, settings);
+      rawJoined = aiRes.text;
+      batchModelUsed = aiRes.modelUsed;
     } else {
       const gtx = await callFreeGtx(joined, sourceLang, targetLang, { includeDict: false });
       rawJoined = gtx.translated;
@@ -229,6 +380,7 @@ async function translateBatch(items = [], options = {}) {
     splitResults = splitBatchResult(rawJoined, pendingIndices.length);
   } catch {
     splitResults = null;
+    batchEngineUsed = 'free';
   }
 
   if (splitResults) {
@@ -237,10 +389,18 @@ async function translateBatch(items = [], options = {}) {
       const restored = polishTranslation(restoreTechnicalTokens(splitResults[j], pendingTokens[j]), targetLang);
       output[origIdx] = restored;
       const clean = String(items[origIdx] || '').trim();
-      const key = `${useAi ? settings.engine : 'free'}|${settings.tone}|${sourceLang}|${targetLang}|0|${clean}`;
-      cache.set(key, { translated: restored, detectedLang: sourceLang, phonetic: '', dict: [], targetLang });
+      const key = buildCacheKey(settings, useAi, sourceLang, targetLang, false, clean);
+      cache.set(key, {
+        translated: restored,
+        detectedLang: sourceLang,
+        phonetic: '',
+        dict: [],
+        targetLang,
+        engineUsed: batchEngineUsed,
+        modelUsed: batchModelUsed
+      });
     }
-    return { ok: true, translations: output };
+    return { ok: true, translations: output, engineUsed: batchEngineUsed, modelUsed: batchModelUsed };
   }
 
   // Fallback: translate items concurrently in small parallel fan-out
@@ -377,6 +537,20 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     saveSettings(msg.settings || {})
       .then((settings) => sendResponse({ ok: true, settings }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (msg.type === MSG.LIST_AI_MODELS) {
+    listAiModels(msg.settings || null)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Không tải được model.' }));
+    return true;
+  }
+
+  if (msg.type === MSG.TEST_AI_CONNECTION) {
+    testAiConnection(msg.settings || null)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: err?.message || 'Lỗi kiểm tra API.' }));
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, LANGUAGES, MSG, STORAGE_KEYS } from '../lib/constants.js';
+import { DEFAULT_SETTINGS, LANGUAGES, MSG, OPENAI_COMPAT_PRESETS, STORAGE_KEYS } from '../lib/constants.js';
 
 const state = {
   tabId: null,
@@ -36,8 +36,20 @@ const els = {
   vocabList: document.getElementById('vocabList'),
   engineBadge: document.getElementById('engineBadge'),
   selEngine: document.getElementById('selEngine'),
+  customEndpointWrap: document.getElementById('customEndpointWrap'),
+  inpBaseUrl: document.getElementById('inpBaseUrl'),
+  presetChips: document.getElementById('presetChips'),
+  selAuthMode: document.getElementById('selAuthMode'),
   aiKeyRow: document.getElementById('aiKeyRow'),
   inpApiKey: document.getElementById('inpApiKey'),
+  btnToggleKey: document.getElementById('btnToggleKey'),
+  aiModelRow: document.getElementById('aiModelRow'),
+  inpAiModel: document.getElementById('inpAiModel'),
+  aiModelList: document.getElementById('aiModelList'),
+  btnLoadModels: document.getElementById('btnLoadModels'),
+  aiTestRow: document.getElementById('aiTestRow'),
+  btnTestAi: document.getElementById('btnTestAi'),
+  aiTestStatus: document.getElementById('aiTestStatus'),
   selInputLang: document.getElementById('selInputLang'),
   selTone: document.getElementById('selTone'),
   chipProtectCode: document.getElementById('chipProtectCode'),
@@ -91,11 +103,34 @@ function renderUI() {
   els.selTargetLang.value = s.targetLang;
   els.selInputLang.value = s.inputTargetLang;
   els.selEngine.value = s.engine;
+  els.inpBaseUrl.value = s.apiBaseUrl || '';
+  els.selAuthMode.value = s.apiAuthMode || 'bearer';
   els.inpApiKey.value = s.apiKey;
+  els.inpAiModel.value = s.aiModel || '';
   els.selTone.value = s.tone;
 
-  els.aiKeyRow.classList.toggle('hidden', s.engine === 'free');
-  const engineLabels = { free: 'Miễn phí', gemini: 'Gemini', openai: 'OpenAI', deepseek: 'DeepSeek' };
+  const isFree = s.engine === 'free';
+  const isCustom = s.engine === 'custom';
+  els.customEndpointWrap.classList.toggle('hidden', !isCustom);
+  els.aiKeyRow.classList.toggle('hidden', isFree || (isCustom && s.apiAuthMode === 'none'));
+  els.aiModelRow.classList.toggle('hidden', isFree);
+  els.aiTestRow.classList.toggle('hidden', isFree);
+
+  const modelPlaceholderMap = {
+    custom: 'default / auto / tên model...',
+    gemini: 'gemini-2.0-flash',
+    openai: 'gpt-4o-mini',
+    deepseek: 'deepseek-chat'
+  };
+  els.inpAiModel.placeholder = modelPlaceholderMap[s.engine] || 'default';
+
+  const engineLabels = {
+    free: 'Miễn phí',
+    custom: 'Custom API',
+    gemini: 'Gemini',
+    openai: 'OpenAI',
+    deepseek: 'DeepSeek'
+  };
   els.engineBadge.textContent = engineLabels[s.engine] || 'Miễn phí';
 
   els.chipAltHover.classList.toggle('active', s.altHoverTranslate);
@@ -223,10 +258,70 @@ async function runQuickTranslate() {
     translated: res.translated,
     phonetic: res.phonetic || '',
     detectedLang: res.detectedLang || 'auto',
-    targetLang: res.targetLang || state.settings.targetLang
+    targetLang: res.targetLang || state.settings.targetLang,
+    engineUsed: res.engineUsed || 'free',
+    modelUsed: res.modelUsed || '',
+    fallbackUsed: Boolean(res.fallbackUsed)
   };
   els.quickOutput.textContent = res.translated;
-  els.quickLangBadge.textContent = `${state.quickResult.detectedLang.toUpperCase()} → ${state.quickResult.targetLang.toUpperCase()}`;
+  const engTag = state.quickResult.engineUsed === 'free'
+    ? (state.quickResult.fallbackUsed ? 'FREE fallback' : 'FREE')
+    : `${state.quickResult.engineUsed.toUpperCase()}${state.quickResult.modelUsed ? ` · ${state.quickResult.modelUsed}` : ''}`;
+  els.quickLangBadge.textContent = `${state.quickResult.detectedLang.toUpperCase()} → ${state.quickResult.targetLang.toUpperCase()} · ${engTag}`;
+  els.quickLangBadge.title = res.aiError ? `Fallback do lỗi AI: ${res.aiError}` : engTag;
+}
+
+function setAiTestStatus(kind, message) {
+  if (!message) {
+    els.aiTestStatus.classList.add('hidden');
+    els.aiTestStatus.textContent = '';
+    els.aiTestStatus.classList.remove('ok', 'err');
+    return;
+  }
+  els.aiTestStatus.textContent = message;
+  els.aiTestStatus.classList.remove('hidden', 'ok', 'err');
+  els.aiTestStatus.classList.add(kind === 'ok' ? 'ok' : 'err');
+}
+
+function readDraftAiSettings() {
+  return {
+    engine: els.selEngine.value,
+    apiBaseUrl: els.inpBaseUrl.value.trim(),
+    apiAuthMode: els.selAuthMode.value,
+    apiKey: els.inpApiKey.value.trim(),
+    aiModel: els.inpAiModel.value.trim(),
+    tone: els.selTone.value
+  };
+}
+
+function renderPresetChips() {
+  els.presetChips.textContent = '';
+  for (const preset of OPENAI_COMPAT_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-pill';
+    btn.textContent = preset.label;
+    btn.addEventListener('click', async () => {
+      await updateSettings({
+        engine: 'custom',
+        apiBaseUrl: preset.baseUrl,
+        apiAuthMode: preset.authMode,
+        aiModel: preset.model
+      });
+      setAiTestStatus('', '');
+      showToast(`Đã điền preset ${preset.label}`);
+    });
+    els.presetChips.appendChild(btn);
+  }
+}
+
+function populateModelDatalist(models = []) {
+  els.aiModelList.textContent = '';
+  for (const id of models) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    els.aiModelList.appendChild(opt);
+  }
 }
 
 function bindEvents() {
@@ -288,10 +383,67 @@ function bindEvents() {
 
   els.selTargetLang.addEventListener('change', () => updateSettings({ targetLang: els.selTargetLang.value }));
   els.selInputLang.addEventListener('change', () => updateSettings({ inputTargetLang: els.selInputLang.value }));
-  els.selEngine.addEventListener('change', () => updateSettings({ engine: els.selEngine.value }));
+  els.selEngine.addEventListener('change', () => {
+    setAiTestStatus('', '');
+    updateSettings({ engine: els.selEngine.value });
+  });
+  els.inpBaseUrl.addEventListener('change', () => {
+    setAiTestStatus('', '');
+    updateSettings({ apiBaseUrl: els.inpBaseUrl.value });
+    showToast('Đã lưu Base URL');
+  });
+  els.selAuthMode.addEventListener('change', () => {
+    setAiTestStatus('', '');
+    updateSettings({ apiAuthMode: els.selAuthMode.value });
+  });
   els.inpApiKey.addEventListener('change', () => {
+    setAiTestStatus('', '');
     updateSettings({ apiKey: els.inpApiKey.value });
     showToast('Đã lưu API Key cục bộ');
+  });
+  els.inpAiModel.addEventListener('change', () => {
+    updateSettings({ aiModel: els.inpAiModel.value });
+    showToast('Đã lưu model');
+  });
+  els.btnToggleKey.addEventListener('click', () => {
+    const isPass = els.inpApiKey.type === 'password';
+    els.inpApiKey.type = isPass ? 'text' : 'password';
+    els.btnToggleKey.textContent = isPass ? 'Ẩn' : 'Hiện';
+  });
+  els.btnLoadModels.addEventListener('click', async () => {
+    const draft = readDraftAiSettings();
+    await updateSettings(draft);
+    els.btnLoadModels.disabled = true;
+    els.btnLoadModels.textContent = '...';
+    setAiTestStatus('', '');
+    const res = await chrome.runtime.sendMessage({ type: MSG.LIST_AI_MODELS, settings: draft }).catch(() => null);
+    els.btnLoadModels.disabled = false;
+    els.btnLoadModels.textContent = 'Tải';
+    if (!res?.ok) {
+      setAiTestStatus('err', res?.error || 'Không lấy được danh sách model.');
+      return;
+    }
+    populateModelDatalist(res.models || []);
+    if (!els.inpAiModel.value.trim() && res.models?.length) {
+      await updateSettings({ aiModel: res.models[0] });
+    }
+    setAiTestStatus('ok', `Đã tải ${res.models?.length || 0} model. Chọn trong ô Model để dùng.`);
+  });
+  els.btnTestAi.addEventListener('click', async () => {
+    const draft = readDraftAiSettings();
+    await updateSettings(draft);
+    els.btnTestAi.disabled = true;
+    els.btnTestAi.textContent = 'Đang kiểm tra...';
+    setAiTestStatus('', '');
+    const res = await chrome.runtime.sendMessage({ type: MSG.TEST_AI_CONNECTION, settings: draft }).catch(() => null);
+    els.btnTestAi.disabled = false;
+    els.btnTestAi.textContent = 'Kiểm tra kết nối API';
+    if (!res?.ok) {
+      setAiTestStatus('err', `Lỗi: ${res?.error || 'Không kết nối được.'}`);
+      return;
+    }
+    const sec = ((res.latencyMs || 0) / 1000).toFixed(2);
+    setAiTestStatus('ok', `OK (${sec}s · ${res.modelUsed}): "${res.translated}"`);
   });
   els.selTone.addEventListener('change', () => updateSettings({ tone: els.selTone.value }));
 
@@ -333,6 +485,7 @@ function bindEvents() {
 
 async function init() {
   populateLangSelects();
+  renderPresetChips();
   bindEvents();
 
   const [setRes, vocRes, [tab], autoData] = await Promise.all([

@@ -3,6 +3,8 @@ export const MSG = {
   TRANSLATE_BATCH: 'TP_TRANSLATE_BATCH',
   GET_SETTINGS: 'TP_GET_SETTINGS',
   SAVE_SETTINGS: 'TP_SAVE_SETTINGS',
+  LIST_AI_MODELS: 'TP_LIST_AI_MODELS',
+  TEST_AI_CONNECTION: 'TP_TEST_AI_CONNECTION',
   GET_VOCAB: 'TP_GET_VOCAB',
   SAVE_VOCAB_ITEM: 'TP_SAVE_VOCAB_ITEM',
   DELETE_VOCAB_ITEM: 'TP_DELETE_VOCAB_ITEM',
@@ -29,6 +31,37 @@ export const LANGUAGES = [
   { code: 'es', label: 'Tiếng Tây Ban Nha (ES)' }
 ];
 
+export const OPENAI_COMPAT_PRESETS = [
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'openai/gpt-4o-mini',
+    authMode: 'bearer'
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+    authMode: 'bearer'
+  },
+  {
+    id: 'together',
+    label: 'Together',
+    baseUrl: 'https://api.together.xyz/v1',
+    model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+    authMode: 'bearer'
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama Local',
+    baseUrl: 'http://localhost:11434/v1',
+    model: 'qwen2.5:7b',
+    authMode: 'none'
+  }
+];
+
 export const DEFAULT_SETTINGS = {
   targetLang: 'vi',          // Default reading translation language
   inputTargetLang: 'en',     // Default language when translating inside chat/input (3xSpace)
@@ -37,7 +70,9 @@ export const DEFAULT_SETTINGS = {
   tripleSpaceInput: true,    // Type Vietnamese + Space x3 in any input -> English
   youtubeBilingual: true,    // 0-click bilingual YouTube subtitles
   protectCode: true,         // Never translate <code>, <pre>, variables, URLs
-  engine: 'free',            // 'free' | 'gemini' | 'openai' | 'deepseek'
+  engine: 'free',            // 'free' | 'custom' | 'gemini' | 'openai' | 'deepseek'
+  apiBaseUrl: '',            // Base URL or full chat/completions endpoint for 'custom'
+  apiAuthMode: 'bearer',     // 'bearer' | 'x-api-key' | 'both' | 'none'
   apiKey: '',                // Optional API key for AI engine
   aiModel: '',               // Optional custom model override
   tone: 'natural'            // 'natural' | 'dev' | 'formal'

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "TransPro — Dịch Song Ngữ, Ô Chat & Phụ Đề YouTube",
   "short_name": "TransPro",
-  "version": "1.0.0",
-  "description": "Dịch song ngữ toàn trang giữ nguyên code, trỏ chuột + Alt dịch đoạn, bấm 3×Space dịch thẳng trong ô chat, bôi đen tra từ kèm phát âm & phụ đề song ngữ YouTube 0-click.",
+  "version": "1.1.0",
+  "description": "Dịch song ngữ toàn trang giữ nguyên code, trỏ chuột + Alt dịch đoạn, bấm 3×Space dịch thẳng trong ô chat, bôi đen tra từ kèm phát âm & phụ đề song ngữ YouTube 0-click. Hỗ trợ đa dạng API AI (OpenAI-compatible / Custom endpoint, Gemini, OpenAI, DeepSeek).",
   "permissions": [
     "storage",
     "activeTab",
@@ -11,10 +11,8 @@
     "contextMenus"
   ],
   "host_permissions": [
-    "https://translate.googleapis.com/*",
-    "https://generativelanguage.googleapis.com/*",
-    "https://api.openai.com/*",
-    "https://api.deepseek.com/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "icons": {
     "16": "icons/icon-16.png",

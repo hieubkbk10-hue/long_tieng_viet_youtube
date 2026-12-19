@@ -187,11 +187,171 @@ export function detectTripleSpaceTrigger(rawText = '') {
 }
 
 /**
+ * Normalizes an OpenAI-compatible base URL or full endpoint into a specific resource URL
+ * (`chat/completions` or `models`), safely handling trailing slashes, existing `/v1`,
+ * custom version paths (`/api/v1`, `/openai/v1`, `/v2`), or pasted full endpoints.
+ */
+export function normalizeOpenAiEndpoint(rawUrl = '', resource = 'chat/completions') {
+  const input = String(rawUrl || '').trim();
+  if (!input) return '';
+
+  let parsed;
+  try {
+    parsed = new URL(input);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+
+  const cleanResource = String(resource || 'chat/completions').replace(/^\/+/, '');
+  let pathname = parsed.pathname.replace(/\/+$/, '');
+
+  // Strip known endpoint suffixes so both base URLs and pasted full endpoints work cleanly
+  const suffixRe = /\/(chat\/completions|completions|responses|models)$/i;
+  if (suffixRe.test(pathname)) {
+    pathname = pathname.replace(suffixRe, '');
+  }
+
+  // Append /v1 only if path is empty (no version segment provided)
+  if (!pathname) {
+    pathname = '/v1';
+  }
+
+  parsed.pathname = `${pathname}/${cleanResource}`;
+  parsed.hash = '';
+  return parsed.toString();
+}
+
+/**
+ * Builds auth headers for diverse OpenAI-compatible APIs & proxies.
+ */
+export function buildAuthHeaders(apiKey = '', authMode = 'bearer') {
+  const key = String(apiKey || '').trim();
+  const mode = String(authMode || 'bearer').toLowerCase();
+  const headers = {};
+  if (!key || mode === 'none') return headers;
+
+  if (mode === 'x-api-key') {
+    headers['x-api-key'] = key;
+  } else if (mode === 'both') {
+    headers.Authorization = `Bearer ${key}`;
+    headers['x-api-key'] = key;
+  } else {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+/**
+ * Strips `<think>...</think>` blocks and single wrapping markdown fences returned by some reasoning models.
+ */
+export function stripReasoningTags(raw = '') {
+  let out = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fenceMatch = out.match(/^```[a-z0-9_-]*\s*\r?\n([\s\S]*?)\r?\n```$/i);
+  if (fenceMatch) {
+    out = fenceMatch[1].trim();
+  }
+  return out;
+}
+
+/**
+ * Extracts translated text from diverse OpenAI-compatible JSON shapes
+ * (Chat Completions string/parts, legacy completions, Responses API).
+ */
+export function extractOpenAiText(json) {
+  if (!json || typeof json !== 'object') return '';
+
+  let raw = '';
+  const choice = json?.choices?.[0];
+  const content = choice?.message?.content;
+
+  if (typeof content === 'string') {
+    raw = content;
+  } else if (Array.isArray(content)) {
+    raw = content
+      .map((part) => (typeof part === 'string' ? part : part?.text || part?.content || ''))
+      .join('');
+  } else if (typeof choice?.text === 'string') {
+    raw = choice.text;
+  } else if (typeof json?.output_text === 'string') {
+    raw = json.output_text;
+  } else if (Array.isArray(json?.output)) {
+    for (const item of json.output) {
+      if (Array.isArray(item?.content)) {
+        const text = item.content.map((c) => c?.text || '').join('');
+        if (text) {
+          raw = text;
+          break;
+        }
+      }
+    }
+  }
+
+  return stripReasoningTags(raw);
+}
+
+const NON_CHAT_MODEL_RE = /(bge-m3|reranker|embedding|embed-|whisper|tts-|dall-e|moderation|flux)/i;
+
+/**
+ * Parses model list responses from OpenAI-compatible `/models` or Gemini `/models`.
+ * Returns chat-capable model IDs first.
+ */
+export function parseModelsList(json) {
+  let rawItems = [];
+  if (Array.isArray(json?.data)) {
+    rawItems = json.data.map((m) => (typeof m === 'string' ? m : m?.id));
+  } else if (Array.isArray(json?.models)) {
+    rawItems = json.models.map((m) => {
+      const name = typeof m === 'string' ? m : m?.id || m?.name || '';
+      return String(name).replace(/^models\//, '');
+    });
+  } else if (Array.isArray(json)) {
+    rawItems = json.map((m) => (typeof m === 'string' ? m : m?.id || m?.name));
+  }
+
+  const unique = [];
+  const seen = new Set();
+  for (const item of rawItems) {
+    const id = String(item || '').trim();
+    if (!id || seen.has(id) || NON_CHAT_MODEL_RE.test(id)) continue;
+    seen.add(id);
+    unique.push(id);
+  }
+  return unique;
+}
+
+/**
+ * Checks whether the active AI engine has enough configuration to be invoked.
+ */
+export function isAiEngineConfigured(settings = DEFAULT_SETTINGS) {
+  const engine = settings?.engine || 'free';
+  if (engine === 'free') return false;
+  if (engine === 'custom') {
+    if (!normalizeOpenAiEndpoint(settings?.apiBaseUrl || '')) return false;
+    return settings?.apiAuthMode === 'none' || Boolean(String(settings?.apiKey || '').trim());
+  }
+  return Boolean(String(settings?.apiKey || '').trim());
+}
+
+/**
+ * Builds a provider-aware cache key so switching endpoints or models never serves stale cache.
+ */
+export function buildCacheKey(settings, useAi, sourceLang, targetLang, includeDict, text) {
+  if (!useAi) {
+    return `free|${settings?.tone || 'natural'}|${sourceLang}|${targetLang}|${includeDict ? 1 : 0}|${text}`;
+  }
+  const base = settings?.engine === 'custom' ? normalizeOpenAiEndpoint(settings?.apiBaseUrl || '') : '';
+  const model = String(settings?.aiModel || '').trim();
+  return `${settings.engine}|${base}|${model}|${settings?.tone || 'natural'}|${sourceLang}|${targetLang}|${includeDict ? 1 : 0}|${text}`;
+}
+
+/**
  * Sanitizes extension settings safely against defaults.
  */
 export function sanitizeSettings(partial = {}, base = DEFAULT_SETTINGS) {
   const merged = { ...DEFAULT_SETTINGS, ...base, ...partial };
-  const validEngines = new Set(['free', 'gemini', 'openai', 'deepseek']);
+  const validEngines = new Set(['free', 'custom', 'gemini', 'openai', 'deepseek']);
+  const validAuthModes = new Set(['bearer', 'x-api-key', 'both', 'none']);
   const validTones = new Set(['natural', 'dev', 'formal']);
   return {
     targetLang: String(merged.targetLang || 'vi'),
@@ -202,6 +362,8 @@ export function sanitizeSettings(partial = {}, base = DEFAULT_SETTINGS) {
     youtubeBilingual: Boolean(merged.youtubeBilingual),
     protectCode: Boolean(merged.protectCode),
     engine: validEngines.has(merged.engine) ? merged.engine : 'free',
+    apiBaseUrl: String(merged.apiBaseUrl || '').trim(),
+    apiAuthMode: validAuthModes.has(merged.apiAuthMode) ? merged.apiAuthMode : 'bearer',
     apiKey: String(merged.apiKey || '').trim(),
     aiModel: String(merged.aiModel || '').trim(),
     tone: validTones.has(merged.tone) ? merged.tone : 'natural'

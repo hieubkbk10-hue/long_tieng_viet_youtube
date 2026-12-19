@@ -123,15 +123,55 @@
             <label for="selEngine">Động cơ</label>
             <select id="selEngine" class="small-select">
               <option value="free">Miễn phí siêu tốc (Không cần Key)</option>
+              <option value="custom">OpenAI-compatible / Custom API</option>
               <option value="gemini">Google Gemini (AI)</option>
-              <option value="openai">OpenAI GPT-4o mini (AI)</option>
+              <option value="openai">OpenAI (GPT)</option>
               <option value="deepseek">DeepSeek Chat (AI)</option>
             </select>
           </div>
 
+          <div id="customEndpointWrap" class="stack-group hidden">
+            <div class="field-row">
+              <label for="inpBaseUrl">Base URL</label>
+              <input id="inpBaseUrl" class="small-input" type="url" placeholder="https://your-host.com/v1" autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div class="preset-row" aria-label="Preset OpenAI-compatible">
+              <span class="preset-label">Gợi ý:</span>
+              <div id="presetChips" class="preset-chips"></div>
+            </div>
+
+            <div class="field-row">
+              <label for="selAuthMode">Xác thực</label>
+              <select id="selAuthMode" class="small-select">
+                <option value="bearer">Bearer Token (Authorization)</option>
+                <option value="x-api-key">Header x-api-key</option>
+                <option value="both">Gửi cả 2 (Bearer + x-api-key)</option>
+                <option value="none">Không cần Key (Local Ollama)</option>
+              </select>
+            </div>
+          </div>
+
           <div id="aiKeyRow" class="field-row hidden">
             <label for="inpApiKey">API Key</label>
-            <input id="inpApiKey" class="small-input" type="password" placeholder="Dán API key..." autocomplete="off" />
+            <div class="input-group">
+              <input id="inpApiKey" class="small-input" type="password" placeholder="sk-... / va_sk_... / gsk_..." autocomplete="off" spellcheck="false" />
+              <button id="btnToggleKey" class="tiny-btn icon-btn" type="button" title="Hiện / Ẩn API Key">Hiện</button>
+            </div>
+          </div>
+
+          <div id="aiModelRow" class="field-row hidden">
+            <label for="inpAiModel">Model</label>
+            <div class="input-group">
+              <input id="inpAiModel" class="small-input" type="text" list="aiModelList" placeholder="default / auto / tên model..." autocomplete="off" spellcheck="false" />
+              <datalist id="aiModelList"></datalist>
+              <button id="btnLoadModels" class="tiny-btn nowrap-btn" type="button" title="Lấy danh sách model từ /v1/models">Tải</button>
+            </div>
+          </div>
+
+          <div id="aiTestRow" class="test-row hidden">
+            <button id="btnTestAi" class="tiny-btn test-btn" type="button">Kiểm tra kết nối API</button>
+            <span id="aiTestStatus" class="test-status hidden" role="status" aria-live="polite"></span>
           </div>
 
           <div class="field-row">

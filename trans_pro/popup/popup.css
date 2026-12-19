@@ -271,6 +271,10 @@ body {
   font-weight: 700;
   color: var(--primary-900);
   text-transform: uppercase;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .quick-actions {
@@ -451,12 +455,118 @@ body {
 
 .field-row {
   display: grid;
-  grid-template-columns: 82px 1fr;
+  grid-template-columns: 76px 1fr;
   align-items: center;
   gap: 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--grey-700);
+}
+
+.stack-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.input-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.input-group .small-input {
+  min-width: 0;
+}
+
+.nowrap-btn,
+.icon-btn {
+  height: 30px;
+  padding: 0 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 84px;
+}
+
+.preset-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--grey-600);
+  flex-shrink: 0;
+}
+
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.preset-pill {
+  border: 1px solid var(--grey-200);
+  background: var(--grey-100);
+  color: var(--grey-700);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset-pill:hover {
+  border-color: var(--primary-300);
+  background: var(--primary-100);
+  color: var(--primary-900);
+}
+
+.test-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 84px;
+}
+
+.test-btn {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--primary-100);
+  border-color: var(--primary-200);
+  color: var(--primary-900);
+}
+
+.test-btn:hover {
+  background: var(--primary-200);
+}
+
+.test-btn:disabled,
+.nowrap-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.test-status {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  word-break: break-word;
+}
+
+.test-status.ok {
+  background: var(--success-100);
+  color: var(--success-900);
+}
+
+.test-status.err {
+  background: var(--danger-100);
+  color: var(--danger-900);
 }
 
 .toast {

@@ -1,6 +1,6 @@
 # TransPro — Dịch Song Ngữ, Ô Chat & Phụ Đề YouTube (Manifest V3)
 
-Chrome Extension thay thế Google Dịch theo chuẩn **Pure Light Mode (Refactoring UI)** — miễn phí 100% không cần API key, có tùy chọn cắm API AI (**Gemini / OpenAI / DeepSeek**) cho văn phong chuyên sâu.
+Chrome Extension thay thế Google Dịch theo chuẩn **Pure Light Mode (Refactoring UI)** — miễn phí 100% không cần API key, hỗ trợ cắm đa dạng API AI (**OpenAI-compatible / Custom Endpoint**, **OpenRouter**, **Groq**, **Together**, **Ollama Local**, **Gemini**, **OpenAI**, **DeepSeek**).
 
 ## 6 tính năng siêu tiện lợi
 
@@ -15,8 +15,10 @@ Chrome Extension thay thế Google Dịch theo chuẩn **Pure Light Mode (Refact
    - Tự đảo chiều `Anh ⇄ Việt`, hiện phiên âm, nghĩa từ điển, loa đọc chuẩn **1.0x** & chậm **0.7x**, Copy 1-click, lưu **Sổ Từ Vựng** và xuất CSV.
 5. **Phụ đề Song Ngữ YouTube 0-Click**:
    - Tự hiện phụ đề 2 dòng Anh + Việt ngay trên trình phát YouTube; bấm vào từ tiếng Anh bất kỳ sẽ tự dừng video & tra nghĩa tức thì.
-6. **Khung dịch nhanh trong Popup & Tùy chọn AI**:
+6. **Khung dịch nhanh trong Popup & Đa dạng API AI**:
    - Gõ trực tiếp trong Popup để dịch nhanh không cần mở tab `translate.google.com`.
+   - Mục **Bộ dịch & Cài đặt AI** hỗ trợ chọn **OpenAI-compatible / Custom API**: dán Base URL bất kỳ (dạng `https://your-host/v1` hoặc full `/v1/chat/completions`), chọn kiểu xác thực (**Bearer Token**, **x-api-key**, **gửi cả 2**, hoặc **Không dùng Key** cho local Ollama), bấm **Tải** để lấy danh sách model từ `/v1/models` và bấm **Kiểm tra kết nối API** để test trực tiếp tốc độ & bản dịch.
+   - Tự động fallback về engine miễn phí nếu AI API lỗi/timeout.
 
 ## Cài đặt vào Chrome / Edge / Brave
 
