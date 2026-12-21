@@ -13,7 +13,8 @@ use tokio::sync::RwLock;
 pub enum ActiveRoute {
     Direct,
     WireGuard(WireGuardTunnel),
-    UpstreamProxy(ProxyNode),
+    /// Primary node + backup nodes in the same country for automatic Rust failover
+    UpstreamPool(Vec<ProxyNode>),
 }
 
 pub struct TrafficStats {
@@ -146,8 +147,8 @@ async fn handle_socks5(
             wg.bridge_tcp(client, &host, port, stats.bytes_tx.clone(), stats.bytes_rx.clone())
                 .await
         }
-        ActiveRoute::UpstreamProxy(node) => {
-            let upstream = connect_via_upstream(&node, &host, port).await?;
+        ActiveRoute::UpstreamPool(pool) => {
+            let upstream = connect_via_pool(&pool, &host, port).await?;
             client
                 .write_all(&[0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0])
                 .await
@@ -218,8 +219,8 @@ async fn handle_http(
                 wg.bridge_tcp(client, &host, port, stats.bytes_tx.clone(), stats.bytes_rx.clone())
                     .await
             }
-            ActiveRoute::UpstreamProxy(node) => {
-                match connect_via_upstream(&node, &host, port).await {
+            ActiveRoute::UpstreamPool(pool) => {
+                match connect_via_pool(&pool, &host, port).await {
                     Ok(upstream) => {
                         client
                             .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -265,8 +266,8 @@ async fn handle_http(
                 // Bridge using a local loopback pair? Simpler: write request after connecting via wg helper!
                 bridge_http_over_wg(&wg, client, &host, port, raw_req.into_bytes(), stats).await
             }
-            ActiveRoute::UpstreamProxy(node) => {
-                let mut upstream = connect_via_upstream(&node, &host, port).await?;
+            ActiveRoute::UpstreamPool(pool) => {
+                let mut upstream = connect_via_pool(&pool, &host, port).await?;
                 upstream
                     .write_all(raw_req.as_bytes())
                     .await
@@ -321,13 +322,29 @@ async fn bridge_http_over_wg(
 // Outbound Upstream Proxy Connector (HTTP CONNECT / SOCKS5)
 // ============================================================================
 
+/// Tries primary node first; if it fails or times out, automatically fails over to backup nodes in the pool.
+async fn connect_via_pool(
+    pool: &[ProxyNode],
+    target_host: &str,
+    target_port: u16,
+) -> Result<TcpStream, String> {
+    let mut last_err = String::from("Không có proxy khả dụng");
+    for node in pool.iter().take(4) {
+        match connect_via_upstream(node, target_host, target_port).await {
+            Ok(stream) => return Ok(stream),
+            Err(e) => last_err = e,
+        }
+    }
+    Err(last_err)
+}
+
 async fn connect_via_upstream(
     node: &ProxyNode,
     target_host: &str,
     target_port: u16,
 ) -> Result<TcpStream, String> {
     let mut stream = tokio::time::timeout(
-        Duration::from_secs(6),
+        Duration::from_millis(3200),
         TcpStream::connect((node.host.as_str(), node.port)),
     )
     .await

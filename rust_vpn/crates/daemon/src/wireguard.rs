@@ -279,7 +279,7 @@ impl WireGuardTunnel {
         let rx_counter = bytes_rx;
 
         let upload = async {
-            let mut buf = vec![0u8; 16384];
+            let mut buf = vec![0u8; 32768];
             loop {
                 match cr.read(&mut buf).await {
                     Ok(0) => break,
@@ -384,7 +384,7 @@ async fn run_tunnel_loop(
     }
 
     let mut timer_tick = tokio::time::interval(Duration::from_millis(200));
-    let mut poll_tick = tokio::time::interval(Duration::from_millis(4));
+    let mut poll_tick = tokio::time::interval(Duration::from_millis(1));
 
     loop {
         tokio::select! {
@@ -446,8 +446,8 @@ async fn run_tunnel_loop(
                         wg_to_client,
                         connected_tx,
                     }) => {
-                        let rx_buf = tcp::SocketBuffer::new(vec![0u8; 65536]);
-                        let tx_buf = tcp::SocketBuffer::new(vec![0u8; 65536]);
+                        let rx_buf = tcp::SocketBuffer::new(vec![0u8; 262144]);
+                        let tx_buf = tcp::SocketBuffer::new(vec![0u8; 262144]);
                         let mut sock = tcp::Socket::new(rx_buf, tx_buf);
                         sock.set_timeout(Some(smoltcp::time::Duration::from_secs(30)));
                         sock.set_keep_alive(Some(smoltcp::time::Duration::from_secs(15)));
@@ -565,12 +565,12 @@ async fn run_tunnel_loop(
             }
 
             // Pull data from browser channel into pending_write
-            if !conn.client_eof && conn.pending_write.len() < 32768 {
+            if !conn.client_eof && conn.pending_write.len() < 131072 {
                 loop {
                     match conn.from_client.try_recv() {
                         Ok(data) => {
                             conn.pending_write.extend(data);
-                            if conn.pending_write.len() >= 32768 {
+                            if conn.pending_write.len() >= 131072 {
                                 break;
                             }
                         }
@@ -596,7 +596,7 @@ async fn run_tunnel_loop(
 
             // Read from smoltcp socket and forward to browser channel
             while sock.can_recv() {
-                let mut tmp = [0u8; 8192];
+                let mut tmp = [0u8; 32768];
                 match sock.recv_slice(&mut tmp) {
                     Ok(n) if n > 0 => {
                         if conn.to_client.try_send(tmp[..n].to_vec()).is_err() {

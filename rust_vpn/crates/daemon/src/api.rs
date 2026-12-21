@@ -108,7 +108,7 @@ async fn get_health(State(st): State<Arc<AppState>>) -> impl axum::response::Int
     let (connected, wg_ready) = match &*route {
         ActiveRoute::Direct => (false, false),
         ActiveRoute::WireGuard(wg) => (true, wg.is_handshake_ready()),
-        ActiveRoute::UpstreamProxy(_) => (true, false),
+        ActiveRoute::UpstreamPool(_) => (true, false),
     };
     let active = st.active_meta.read().await.clone();
     let cfg = st.config.read().await;
@@ -372,6 +372,8 @@ struct ConnectReq {
     kind: String, // "warp" | "wireguard" | "proxy" | "node"
     id: Option<String>,
     node: Option<ProxyNode>,
+    #[serde(default)]
+    fallbacks: Vec<ProxyNode>,
 }
 
 async fn post_connect(
@@ -443,7 +445,25 @@ async fn post_connect(
                         .ok_or_else(|| err(StatusCode::NOT_FOUND, "Không tìm thấy proxy node"))?,
                 }
             };
-            let info = activate_proxy(&st, node).await;
+            let mut pool = vec![node.clone()];
+            for fb in req.fallbacks {
+                if fb.id != node.id && pool.len() < 4 {
+                    pool.push(fb);
+                }
+            }
+            // Also supplement from scanned cache of same country for instant failover
+            if pool.len() < 4 {
+                let scanned = st.scanned_nodes.read().await;
+                for cand in scanned.iter().filter(|n| n.country == node.country && n.id != node.id) {
+                    if !pool.iter().any(|x| x.id == cand.id) {
+                        pool.push(cand.clone());
+                        if pool.len() >= 4 {
+                            break;
+                        }
+                    }
+                }
+            }
+            let info = activate_proxy_pool(&st, pool).await;
             Ok(ok(info))
         }
         _ => Err(err(StatusCode::BAD_REQUEST, "Loại kết nối không hợp lệ")),
@@ -488,19 +508,25 @@ async fn activate_wireguard(
     Ok(info)
 }
 
-async fn activate_proxy(st: &AppState, node: ProxyNode) -> ActiveConnectionInfo {
+async fn activate_proxy_pool(st: &AppState, pool: Vec<ProxyNode>) -> ActiveConnectionInfo {
     stop_current_route(st).await;
+    let node = &pool[0];
     let (cname, flag) = country_meta(&node.country);
+    let backup_note = if pool.len() > 1 {
+        format!(" · +{} dự phòng", pool.len() - 1)
+    } else {
+        String::new()
+    };
     let info = ActiveConnectionInfo {
         kind: "proxy".to_string(),
         id: node.id.clone(),
-        label: format!("{} ({})", cname, node.protocol.to_uppercase()),
+        label: format!("{} ({}{})", cname, node.protocol.to_uppercase(), backup_note),
         country: node.country.clone(),
         flag: if node.flag.is_empty() { flag.to_string() } else { node.flag.clone() },
         endpoint: format!("{}:{}", node.host, node.port),
         connected_since_secs: st.started_at.elapsed().as_secs(),
     };
-    *st.route.write().await = ActiveRoute::UpstreamProxy(node);
+    *st.route.write().await = ActiveRoute::UpstreamPool(pool);
     *st.active_meta.write().await = Some(info.clone());
     info
 }

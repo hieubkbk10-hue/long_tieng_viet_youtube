@@ -1,3 +1,5 @@
+import { renderFlagSvg } from "./flags.js";
+
 const $ = (id) => document.getElementById(id);
 
 let bootstrap = null;
@@ -32,36 +34,52 @@ function fmtBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function pingClass(ms) {
+  if (ms == null) return "ping-slow";
+  if (ms < 350) return "ping-fast";
+  if (ms < 900) return "ping-mid";
+  return "ping-slow";
+}
+
 function renderHero() {
   const st = bootstrap.state;
   const hero = $("heroCard");
   const engineBadge = $("engineBadge");
+  const pillLabel = engineBadge.querySelector(".pill-label");
+  const stateTag = $("stateTag");
 
   if (bootstrap.daemonOnline) {
-    engineBadge.textContent = "⚡ Rust Engine ON";
-    engineBadge.className = "pill pill-ok";
-    $("daemonHelpBox").innerHTML = "✅ <b>Rust Native Daemon</b> đang chạy tại <code>127.0.0.1:17891</code> (WireGuard + WARP + Turbo Scanner sẵn sàng).";
+    engineBadge.className = "status-pill pill-green";
+    pillLabel.textContent = "Rust Engine";
+    $("daemonHelpBox").innerHTML =
+      "<b>Rust Native Daemon</b> đang chạy tại <code>127.0.0.1:17891</code> — WireGuard, WARP &amp; Turbo Scanner đã sẵn sàng.";
   } else {
-    engineBadge.textContent = "🧩 WASM Standalone";
-    engineBadge.className = "pill pill-warn";
+    engineBadge.className = "status-pill pill-amber";
+    pillLabel.textContent = "WASM Mode";
   }
 
   if (st.connected && st.activeTarget) {
     hero.classList.add("connected");
     const t = st.activeTarget;
-    $("connStatus").textContent = `${t.flag || "🛡️"} Đã kết nối · ${t.label}`;
+    stateTag.textContent = "● Đang bảo vệ";
+    stateTag.className = "state-tag state-on";
+    $("connStatus").innerHTML = `${renderFlagSvg(t.country)}<span style="overflow:hidden;text-overflow:ellipsis">${t.label}</span>`;
     $("connSub").textContent = `${t.endpoint} · ${st.engineMode === "daemon" ? "Rust Engine" : "WASM Proxy"}`;
     $("warpBtn").textContent = t.kind === "warp" ? "Đang bật" : "Bật WARP";
   } else {
     hero.classList.remove("connected");
-    $("connStatus").textContent = "Chưa kết nối";
-    $("connSub").textContent = "Chọn quốc gia, WireGuard .conf hoặc bật Cloudflare WARP";
+    stateTag.textContent = "○ Đang tắt";
+    stateTag.className = "state-tag state-off";
+    $("connStatus").textContent = "Chưa kết nối VPN";
+    $("connSub").textContent = "Bấm nút nguồn hoặc chọn quốc gia bên dưới";
     $("warpBtn").textContent = "Bật WARP";
   }
 
   if (st.lastIpInfo) {
     const ip = st.lastIpInfo;
-    $("ipBadge").textContent = `IP: ${ip.ip} (${ip.country}${ip.warp === "on" ? " · WARP" : ""})`;
+    const warpNote = ip.warp === "on" ? " · WARP" : "";
+    const rttNote = ip.latency_ms ? ` · ${ip.latency_ms}ms` : "";
+    $("ipBadge").textContent = `${ip.ip} (${ip.country}${warpNote}${rttNote})`;
   }
 
   if (bootstrap.daemonOnline && bootstrap.daemonHealth) {
@@ -84,7 +102,17 @@ function renderCountryList() {
   );
 
   if (!filtered.length) {
-    container.innerHTML = `<div class="empty-state">Chưa có danh sách node.<br/>Bấm <b>Quét node</b> ở trên để tải &amp; lọc proxy sống theo quốc gia!</div>`;
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-title">${q ? "Không tìm thấy quốc gia phù hợp" : "Chưa có danh sách node"}</div>
+        <div class="empty-desc">${
+          q
+            ? "Thử xóa từ khóa tìm kiếm hoặc quét lại danh sách mới."
+            : "Quét và lọc các node HTTPS/SOCKS5 đang sống theo từng quốc gia."
+        }</div>
+        <button class="btn-soft empty-scan-btn" type="button">Quét node ngay</button>
+      </div>`;
+    container.querySelector(".empty-scan-btn")?.addEventListener("click", triggerScan);
     return;
   }
 
@@ -94,19 +122,22 @@ function renderCountryList() {
     const card = document.createElement("div");
     card.className = "country-card";
 
-    const pingHtml = g.best_latency_ms != null ? `<span class="ping">${g.best_latency_ms}ms</span>` : "";
+    const pingHtml =
+      g.best_latency_ms != null
+        ? `<span class="ping-pill ${pingClass(g.best_latency_ms)}">${g.best_latency_ms}ms</span>`
+        : "";
     card.innerHTML = `
       <div class="country-head">
         <div class="c-left">
-          <span class="c-flag">${g.flag}</span>
+          ${renderFlagSvg(g.country)}
           <div>
-            <div class="c-name">${g.country_name} (${g.country})</div>
-            <div class="c-meta">${g.count} node · tốt nhất: ${best.protocol.toUpperCase()}</div>
+            <div class="c-name">${g.country_name} <span class="c-meta">(${g.country})</span></div>
+            <div class="c-meta">${g.count} node · ${best.protocol.toUpperCase()}</div>
           </div>
         </div>
         <div class="c-right">
           ${pingHtml}
-          <button class="btn-xs connect-best">Kết nối</button>
+          <button class="btn-soft connect-best" type="button">Kết nối</button>
         </div>
       </div>
       <div class="node-sublist"></div>
@@ -118,7 +149,7 @@ function renderCountryList() {
     });
 
     card.querySelector(".connect-best").addEventListener("click", async () => {
-      await connectProxyNode(best);
+      await connectProxyNode(best, g.nodes.slice(1, 4));
     });
 
     const sub = card.querySelector(".node-sublist");
@@ -131,8 +162,12 @@ function renderCountryList() {
           <span class="node-endpoint">${node.host}:${node.port}</span>
         </div>
         <div class="c-right">
-          ${node.latency_ms != null ? `<span class="ping">${node.latency_ms}ms</span>` : ""}
-          <button class="btn-xs">Dùng</button>
+          ${
+            node.latency_ms != null
+              ? `<span class="ping-pill ${pingClass(node.latency_ms)}">${node.latency_ms}ms</span>`
+              : ""
+          }
+          <button class="btn-secondary btn-sm" type="button">Dùng</button>
         </div>
       `;
       row.querySelector("button").addEventListener("click", () => connectProxyNode(node));
@@ -147,22 +182,30 @@ function renderWgList() {
   const list = $("wgList");
   const profiles = bootstrap.profiles?.wireguard_profiles || [];
   if (!profiles.length) {
-    list.innerHTML = `<div class="empty-state">Chưa có profile WireGuard nào.<br/>Nhập file <code>.conf</code> của ProtonVPN Free hoặc VPS để đổi quốc gia tốc độ cao!</div>`;
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-title">Chưa có hồ sơ WireGuard</div>
+        <div class="empty-desc">Dán hoặc chọn file <code>.conf</code> ở trên để kết nối đa quốc gia tốc độ cao.</div>
+      </div>`;
     return;
   }
   const activeId = bootstrap.state.connected ? bootstrap.state.activeTarget?.id : null;
   list.innerHTML = "";
   for (const p of profiles) {
+    const isActive = activeId === p.id;
     const card = document.createElement("div");
-    card.className = `item-card ${activeId === p.id ? "active-item" : ""}`;
+    card.className = `item-card ${isActive ? "active-item" : ""}`;
     card.innerHTML = `
-      <div>
-        <div class="c-name">${p.name} (${p.country})</div>
-        <div class="c-meta">${p.provider} · ${p.endpoint}</div>
+      <div class="c-left" style="min-width:0">
+        ${renderFlagSvg(p.country)}
+        <div style="min-width:0">
+          <div class="c-name">${p.name} <span class="c-meta">(${p.country})</span></div>
+          <div class="c-meta">${p.provider} · ${p.endpoint}</div>
+        </div>
       </div>
       <div class="c-right">
-        <button class="btn-xs wg-conn">${activeId === p.id ? "Đang bật" : "Kết nối"}</button>
-        <button class="btn-xs danger wg-del">✕</button>
+        <button class="btn-soft wg-conn" type="button">${isActive ? "Đang bật" : "Kết nối"}</button>
+        <button class="btn-danger-ghost wg-del" type="button" title="Xóa hồ sơ">Xóa</button>
       </div>
     `;
     card.querySelector(".wg-conn").addEventListener("click", async () => {
@@ -170,7 +213,7 @@ function renderWgList() {
         showToast(`Đang khởi tạo WireGuard ${p.name}...`);
         await sendBg({ type: "CONNECT_WIREGUARD", id: p.id });
         await loadBootstrap();
-        showToast(`Đã kết nối WireGuard ${p.name}!`);
+        showToast(`Đã kết nối WireGuard ${p.name}.`);
         refreshIpQuiet();
       } catch (e) {
         showToast(e.message, true);
@@ -180,7 +223,7 @@ function renderWgList() {
       try {
         await sendBg({ type: "DELETE_WG_CONF", id: p.id });
         await loadBootstrap();
-        showToast("Đã xóa profile WireGuard.");
+        showToast("Đã xóa hồ sơ WireGuard.");
       } catch (e) {
         showToast(e.message, true);
       }
@@ -191,12 +234,15 @@ function renderWgList() {
 
 function renderCustomProxies() {
   const list = $("customList");
-  const items =
-    bootstrap.profiles?.custom_proxies?.length
-      ? bootstrap.profiles.custom_proxies
-      : bootstrap.state.customProxies || [];
+  const items = bootstrap.profiles?.custom_proxies?.length
+    ? bootstrap.profiles.custom_proxies
+    : bootstrap.state.customProxies || [];
   if (!items.length) {
-    list.innerHTML = `<div class="empty-state">Chưa có proxy cá nhân nào.</div>`;
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-title">Chưa có proxy cá nhân</div>
+        <div class="empty-desc">Nhập SOCKS5/HTTPS/HTTP ở trên để dùng ngay ở cả chế độ WASM lẫn Daemon.</div>
+      </div>`;
     return;
   }
   const activeId = bootstrap.state.connected ? bootstrap.state.activeTarget?.id : null;
@@ -205,13 +251,16 @@ function renderCustomProxies() {
     const card = document.createElement("div");
     card.className = `item-card ${activeId === n.id ? "active-item" : ""}`;
     card.innerHTML = `
-      <div>
-        <div class="c-name">${n.flag || "🌐"} ${n.country} · <span class="proto-tag">${n.protocol}</span></div>
-        <div class="node-endpoint">${n.host}:${n.port}</div>
+      <div class="c-left" style="min-width:0">
+        ${renderFlagSvg(n.country)}
+        <div style="min-width:0">
+          <div class="c-name">${n.country} <span class="proto-tag">${n.protocol}</span></div>
+          <div class="node-endpoint">${n.host}:${n.port}</div>
+        </div>
       </div>
       <div class="c-right">
-        <button class="btn-xs p-conn">Kết nối</button>
-        <button class="btn-xs danger p-del">✕</button>
+        <button class="btn-soft p-conn" type="button">Kết nối</button>
+        <button class="btn-danger-ghost p-del" type="button" title="Xóa proxy">Xóa</button>
       </div>
     `;
     card.querySelector(".p-conn").addEventListener("click", () => connectProxyNode(n));
@@ -231,12 +280,12 @@ function renderRules() {
   $("failClosed").checked = Boolean(st.failClosed);
 }
 
-async function connectProxyNode(node) {
+async function connectProxyNode(node, fallbacks = []) {
   try {
-    showToast(`Đang kết nối ${node.flag || ""} ${node.country} (${node.host}:${node.port})...`);
-    await sendBg({ type: "CONNECT_PROXY_NODE", node });
+    showToast(`Đang kết nối ${node.country_name || node.country} (${node.host}:${node.port})...`);
+    await sendBg({ type: "CONNECT_PROXY_NODE", node, fallbacks });
     await loadBootstrap();
-    showToast(`Đã kết nối tới ${node.country_name || node.country}!`);
+    showToast(`Đã kết nối tới ${node.country_name || node.country}.`);
     refreshIpQuiet();
   } catch (e) {
     showToast(e.message, true);
@@ -249,8 +298,31 @@ async function refreshIpQuiet() {
     const info = await sendBg({ type: "CHECK_IP" });
     bootstrap.state.lastIpInfo = info;
     renderHero();
+  } catch {
+    $("ipBadge").textContent = "Không kiểm tra được IP";
+  }
+}
+
+async function triggerScan() {
+  const btn = $("scanBtn");
+  btn.disabled = true;
+  btn.textContent = "Đang quét...";
+  try {
+    const q = $("countrySearch").value.trim();
+    const cc = q.length === 2 ? q.toUpperCase() : "";
+    const res = await sendBg({ type: "SCAN_NODES", country: cc });
+    allCountryGroups = res.groupedNodes || [];
+    renderCountryList();
+    showToast(
+      res.mode === "daemon_verified"
+        ? `Rust Turbo đã xác thực ${res.count} node HTTPS/SOCKS5 đang sống.`
+        : `Đã tải ${res.count} node (bật Rust Daemon để đo ping & IP thật).`
+    );
   } catch (e) {
-    $("ipBadge").textContent = "IP: Không kiểm tra được";
+    showToast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Quét node";
   }
 }
 
@@ -270,9 +342,13 @@ async function loadBootstrap() {
 
 document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach((b) => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
     $(`tab-${btn.dataset.tab}`).classList.add("active");
   });
 });
@@ -289,12 +365,12 @@ $("powerBtn").addEventListener("click", async () => {
       showToast("Đang bật Cloudflare WARP (Rust WireGuard)...");
       await sendBg({ type: "CONNECT_WARP" });
       await loadBootstrap();
-      showToast("Cloudflare WARP đã bật!");
+      showToast("Cloudflare WARP đã bật.");
       refreshIpQuiet();
     } else if (allCountryGroups.length && allCountryGroups[0].nodes.length) {
       await connectProxyNode(allCountryGroups[0].nodes[0]);
     } else {
-      showToast("Hãy bấm 'Quét node' hoặc bật Rust Daemon để dùng WARP!", true);
+      showToast("Hãy bấm 'Quét node' hoặc bật Rust Daemon để dùng WARP.", true);
     }
   } catch (e) {
     showToast(e.message, true);
@@ -304,10 +380,10 @@ $("powerBtn").addEventListener("click", async () => {
 $("warpBtn").addEventListener("click", async () => {
   try {
     $("warpBtn").disabled = true;
-    showToast("Đang đăng ký / khởi tạo Cloudflare WARP bằng Rust...");
+    showToast("Đang khởi tạo Cloudflare WARP bằng Rust...");
     await sendBg({ type: "CONNECT_WARP" });
     await loadBootstrap();
-    showToast("Cloudflare WARP đang hoạt động!");
+    showToast("Cloudflare WARP đang hoạt động.");
     refreshIpQuiet();
   } catch (e) {
     showToast(e.message, true);
@@ -317,30 +393,16 @@ $("warpBtn").addEventListener("click", async () => {
 });
 
 $("refreshIpBtn").addEventListener("click", refreshIpQuiet);
-$("countrySearch").addEventListener("input", renderCountryList);
-
-$("scanBtn").addEventListener("click", async () => {
-  const btn = $("scanBtn");
-  btn.disabled = true;
-  btn.textContent = "Đang quét...";
-  try {
-    const q = $("countrySearch").value.trim();
-    const cc = q.length === 2 ? q.toUpperCase() : "";
-    const res = await sendBg({ type: "SCAN_NODES", country: cc });
-    allCountryGroups = res.groupedNodes || [];
-    renderCountryList();
-    showToast(
-      res.mode === "daemon_verified"
-        ? `Rust Turbo đã kiểm chứng ${res.count} node HTTPS/SOCKS5 sống!`
-        : `Đã tải ${res.count} node qua Rust WASM (bật Daemon để đo ping & IP thật).`
-    );
-  } catch (e) {
-    showToast(e.message, true);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Quét node";
+$("engineBadge").addEventListener("click", async () => {
+  await loadBootstrap();
+  if (bootstrap.daemonOnline) {
+    showToast("Rust Native Engine đang hoạt động (127.0.0.1:17891).");
+  } else {
+    showToast("Rust Engine chưa chạy — chạy install-engine.ps1 1 lần để tự khởi động ngầm.", true);
   }
 });
+$("countrySearch").addEventListener("input", renderCountryList);
+$("scanBtn").addEventListener("click", triggerScan);
 
 $("wgFileInput").addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
@@ -366,7 +428,7 @@ $("saveWgBtn").addEventListener("click", async () => {
     $("wgName").value = "";
     $("wgCountry").value = "";
     await loadBootstrap();
-    showToast("Đã lưu profile WireGuard thành công!");
+    showToast("Đã lưu hồ sơ WireGuard thành công.");
   } catch (e) {
     showToast(e.message, true);
   }
@@ -384,7 +446,7 @@ $("addCustomBtn").addEventListener("click", async () => {
     });
     $("customText").value = "";
     await loadBootstrap();
-    showToast(`Rust WASM đã phân tích & lưu ${res.added} proxy!`);
+    showToast(`Rust WASM đã phân tích & lưu ${res.added} proxy.`);
   } catch (e) {
     showToast(e.message, true);
   }
@@ -418,15 +480,15 @@ $("saveRulesBtn").addEventListener("click", async () => {
       failClosed: $("failClosed").checked,
     });
     await loadBootstrap();
-    showToast("Đã cập nhật luật Split Tunneling & WebRTC!");
+    showToast("Đã cập nhật luật Split Tunneling & WebRTC.");
   } catch (e) {
     showToast(e.message, true);
   }
 });
 
-// Boot
 loadBootstrap()
   .then(() => {
     if (!bootstrap?.state?.lastIpInfo) refreshIpQuiet();
+    if (!allCountryGroups.length) triggerScan();
   })
   .catch((e) => showToast(`Lỗi khởi tạo: ${e.message}`, true));

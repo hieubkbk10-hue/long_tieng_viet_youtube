@@ -39,13 +39,16 @@ async function daemonFetch(path, options = {}, timeoutMs = 4000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const method = (options.method || "GET").toUpperCase();
+    const headers = { ...(options.headers || {}) };
+    if (options.body && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
     const resp = await fetch(`${DAEMON_API}${path}`, {
       ...options,
+      method,
       signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        ...(options.headers || {}),
-      },
+      headers,
     });
     const json = await resp.json().catch(() => ({ ok: false, error: `HTTP ${resp.status}` }));
     if (!resp.ok || !json.ok) {
@@ -253,12 +256,10 @@ async function handleMessage(msg) {
       if (daemon.online) {
         try {
           profiles = await daemonFetch("/profiles", { method: "GET" }, 2500);
-          const daemonNodes = await daemonFetch("/nodes", { method: "GET" }, 2500);
-          if (daemonNodes.length > 0) {
-            nodes = daemonNodes;
-          }
+          // Only trust Rust-verified daemon nodes when daemon is online (never stale 8000ms standalone cache)
+          nodes = await daemonFetch("/nodes", { method: "GET" }, 2500);
         } catch {
-          // ignore
+          nodes = [];
         }
       }
 
@@ -332,11 +333,12 @@ async function handleMessage(msg) {
 
     case "CONNECT_PROXY_NODE": {
       const node = msg.node;
+      const fallbacks = msg.fallbacks || [];
       const daemon = await checkDaemonHealth();
       if (daemon.online) {
         const info = await daemonFetch(
           "/connect",
-          { method: "POST", body: JSON.stringify({ kind: "node", node }) },
+          { method: "POST", body: JSON.stringify({ kind: "node", node, fallbacks }) },
           10000
         );
         const state = await setState({
@@ -345,9 +347,9 @@ async function handleMessage(msg) {
           activeTarget: {
             kind: "proxy",
             id: node.id,
-            label: `${node.country_name || node.country} (${node.protocol.toUpperCase()})`,
+            label: info.label || `${node.country_name || node.country} (${node.protocol.toUpperCase()})`,
             country: node.country,
-            flag: node.flag || "🌐",
+            flag: node.flag || "",
             endpoint: `${node.host}:${node.port}`,
             host: DAEMON_PROXY_HOST,
             port: DAEMON_PROXY_PORT,
