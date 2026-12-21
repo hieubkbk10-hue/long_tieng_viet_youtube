@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "RustVPN — VPN Đa Quốc Gia & Cloudflare WARP (Rust)",
+  "short_name": "RustVPN",
+  "version": "1.0.0",
+  "description": "Extension VPN siêu nhẹ chạy lõi Rust (WASM + Native Userspace WireGuard): chuyển IP đa quốc gia, Cloudflare WARP miễn phí, nhập WireGuard .conf (ProtonVPN Free), Split Tunneling và chặn rò rỉ WebRTC.",
+  "permissions": [
+    "proxy",
+    "storage",
+    "privacy",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:17890/*",
+    "https://api.proxyscrape.com/*",
+    "https://proxylist.geonode.com/*",
+    "https://1.1.1.1/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "RustVPN — Chuyển IP Đa Quốc Gia & WARP",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

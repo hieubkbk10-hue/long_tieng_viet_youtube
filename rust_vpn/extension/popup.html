@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RustVPN</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-dot">🦀</div>
+        <div>
+          <div class="brand-name">RustVPN</div>
+          <div class="brand-sub">WASM + Userspace WireGuard</div>
+        </div>
+      </div>
+      <div class="status-pills">
+        <span id="engineBadge" class="pill pill-warn" title="Trạng thái Rust Native Daemon">WASM Mode</span>
+      </div>
+    </header>
+
+    <!-- Hero Connection Panel -->
+    <section class="hero" id="heroCard">
+      <div class="hero-main">
+        <button id="powerBtn" class="power-btn" title="Bật / Tắt VPN">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 2v10"></path>
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+          </svg>
+        </button>
+        <div class="hero-info">
+          <div id="connStatus" class="conn-title">Chưa kết nối</div>
+          <div id="connSub" class="conn-sub">Chọn quốc gia hoặc bật Cloudflare WARP</div>
+          <div class="metrics-row">
+            <span id="ipBadge" class="metric-chip">IP: --</span>
+            <span id="trafficBadge" class="metric-chip hidden">↑0 KB · ↓0 KB</span>
+            <button id="refreshIpBtn" class="icon-btn" title="Kiểm tra IP đầu ra thật">↻</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Cloudflare WARP Bar -->
+      <div class="warp-bar">
+        <div class="warp-left">
+          <span class="warp-icon">☁️</span>
+          <div>
+            <div class="warp-title">Cloudflare WARP <span class="tag-free">FREE</span></div>
+            <div class="warp-desc">Vượt chặn ISP siêu tốc (Anycast gần nhất, không chọn nước)</div>
+          </div>
+        </div>
+        <button id="warpBtn" class="btn-warp">Bật WARP</button>
+      </div>
+    </section>
+
+    <!-- Toast Banner -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Tabs -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="countries">🌍 Quốc gia</button>
+      <button class="tab" data-tab="wireguard">🔐 WireGuard</button>
+      <button class="tab" data-tab="custom">⚡ Proxy riêng</button>
+      <button class="tab" data-tab="rules">🛡️ Luật & Leak</button>
+    </nav>
+
+    <!-- TAB 1: Multi-Country Nodes -->
+    <main class="tab-panel active" id="tab-countries">
+      <div class="toolbar">
+        <input id="countrySearch" type="text" placeholder="Tìm quốc gia (US, Nhật, Đức, SG...)" />
+        <button id="scanBtn" class="btn-primary">Quét node</button>
+      </div>
+      <div id="scanHint" class="mini-note">
+        Bấm <b>Quét node</b> để lọc proxy sống đa quốc gia. Bật Rust Daemon để đo ping & kiểm tra IP thật song song.
+      </div>
+      <div id="countryList" class="scroll-list"></div>
+    </main>
+
+    <!-- TAB 2: WireGuard .conf (ProtonVPN Free, VPS, Mullvad) -->
+    <main class="tab-panel" id="tab-wireguard">
+      <div class="tip-box">
+        <b>Mẹo VPN đa quốc gia MIỄN PHÍ &amp; SIÊU NHANH:</b><br />
+        Đăng nhập <b>account.protonvpn.com</b> (gói Free, không giới hạn data) → <i>Downloads → WireGuard</i> → tải file <code>.conf</code> Mỹ / Nhật / Hà Lan / Romania / Ba Lan rồi nhập vào đây!
+      </div>
+
+      <div class="wg-import">
+        <div class="row-2">
+          <input id="wgName" type="text" placeholder="Tên profile (vd: Proton Nhật Bản)" />
+          <input id="wgCountry" type="text" maxlength="2" placeholder="Mã nước (JP)" style="max-width:96px;text-transform:uppercase" />
+        </div>
+        <textarea id="wgConfText" rows="4" placeholder="Dán nội dung file .conf vào đây hoặc bấm Chọn file .conf..."></textarea>
+        <div class="row-actions">
+          <label class="btn-secondary file-label">
+            📂 Chọn file .conf
+            <input id="wgFileInput" type="file" accept=".conf,.txt" hidden />
+          </label>
+          <button id="saveWgBtn" class="btn-primary">Lưu WireGuard</button>
+        </div>
+      </div>
+
+      <div id="wgList" class="scroll-list compact"></div>
+    </main>
+
+    <!-- TAB 3: Custom Proxies -->
+    <main class="tab-panel" id="tab-custom">
+      <div class="custom-form">
+        <div class="row-2">
+          <select id="customProto">
+            <option value="socks5">SOCKS5</option>
+            <option value="https">HTTPS</option>
+            <option value="http">HTTP</option>
+          </select>
+          <input id="customCountry" type="text" maxlength="2" placeholder="Mã nước (US)" style="max-width:105px;text-transform:uppercase" />
+        </div>
+        <textarea id="customText" rows="3" placeholder="Mỗi dòng 1 proxy:&#10;1.2.3.4:1080&#10;socks5://user:pass@host:1080"></textarea>
+        <button id="addCustomBtn" class="btn-primary full-w">Phân tích (Rust WASM) &amp; Lưu</button>
+      </div>
+      <div id="customList" class="scroll-list compact"></div>
+    </main>
+
+    <!-- TAB 4: Split Tunneling & Privacy -->
+    <main class="tab-panel" id="tab-rules">
+      <div class="setting-group">
+        <label class="field-label">Chế độ định tuyến (PAC sinh bằng Rust WASM)</label>
+        <select id="splitMode">
+          <option value="global">Toàn bộ trình duyệt (trừ LAN/localhost)</option>
+          <option value="bypass_list">VPN tất cả — BỎ QUA danh sách bên dưới</option>
+          <option value="only_list">Chỉ VPN cho danh sách bên dưới (Split Tunnel)</option>
+        </select>
+
+        <div class="preset-row">
+          <button type="button" class="chip-btn" id="presetVnBtn">+ Site VN (*.vn, zalo, shopee)</button>
+          <button type="button" class="chip-btn" id="presetAiBtn">+ AI &amp; Media (openai, reddit)</button>
+        </div>
+
+        <textarea id="splitDomains" rows="4" placeholder="Mỗi dòng 1 tên miền (vd: *.vn, chatgpt.com)"></textarea>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-title">Chặn rò rỉ IP WebRTC</div>
+          <div class="toggle-sub">Tắt UDP trực tiếp ngoài proxy khi VPN bật</div>
+        </div>
+        <input id="webrtcGuard" type="checkbox" checked />
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-title">Kill-Switch nghiêm ngặt</div>
+          <div class="toggle-sub">Không tự rớt về mạng trực tiếp nếu proxy lỗi</div>
+        </div>
+        <input id="failClosed" type="checkbox" />
+      </div>
+
+      <button id="saveRulesBtn" class="btn-primary full-w">Lưu &amp; Áp dụng ngay</button>
+
+      <div id="daemonHelpBox" class="mini-note" style="margin-top:8px">
+        💡 Mở khóa <b>Cloudflare WARP</b>, <b>ProtonVPN WireGuard</b> và <b>Rust Turbo Scanner</b> bằng cách chạy <code>start-daemon.ps1</code> (~10MB RAM, không cần quyền Admin).
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

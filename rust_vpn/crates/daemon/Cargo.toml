@@ -1,0 +1,20 @@
+[package]
+name = "rust_vpn_daemon"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.8"
+base64 = "0.22"
+boringtun = "0.6"
+chrono = "0.4"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "socks"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+smoltcp = { version = "0.11", features = ["std", "medium-ip", "proto-ipv4", "socket-tcp", "socket-udp", "socket-dns"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "signal"] }
+tower-http = { version = "0.6", features = ["cors"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
